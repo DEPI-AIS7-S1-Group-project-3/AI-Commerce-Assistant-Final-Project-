@@ -161,6 +161,13 @@ export default function AssistantPage() {
             code: err.code,
             message: t("as.err.unauthorized"),
           });
+        } else if (err.status === 429) {
+          setError({
+            status: 429,
+            code: err.code,
+            message: t("as.err.ratelimited"),
+            lastFailedText: text,
+          });
         } else if (err.status === 503) {
           setError({
             status: 503,
