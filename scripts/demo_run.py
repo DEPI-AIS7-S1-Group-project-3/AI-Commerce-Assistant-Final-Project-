@@ -21,7 +21,7 @@ from sqlalchemy import select
 
 from ai_commerce_marketplace.agents.router.cards import short_name
 from ai_commerce_marketplace.agents.router.graph import handle_chat
-from ai_commerce_marketplace.database.models.order import Order
+from ai_commerce_marketplace.database.models.order import Order, OrderItem, Return
 from ai_commerce_marketplace.database.models.user import User
 from ai_commerce_marketplace.database.session import SessionLocal
 from ai_commerce_marketplace.llm import LLMError, get_llm_client
@@ -157,6 +157,25 @@ SCENES: list[tuple[str, list[Step]]] = [
             ),
         ],
     ),
+    (
+        "E. A successful return (customer02, order delivered 3 days ago)",
+        [
+            Step(
+                "customer2",
+                "عايز أرجّع طلب 10003 لأن الموبايل فيه عيب في الشاشة",
+                ("order_actions",),
+                "Inside the 14-day window: the assistant asks for confirmation before filing it",
+                confirm=True,
+                new_chat=True,
+            ),
+            Step(
+                "customer2",
+                "أيوه",
+                ("order_actions",),
+                "The return is filed only after the yes, by the router, not by the model",
+            ),
+        ],
+    ),
 ]
 
 
@@ -173,10 +192,21 @@ def main() -> int:
         users = {
             "customer": s.scalar(select(User).where(User.email == "customer01@example.com")),
             "seller": s.scalar(select(User).where(User.email == "seller1@example.com")),
+            "customer2": s.scalar(select(User).where(User.email == "customer02@example.com")),
             "visitor": None,
         }
-        if users["customer"] is None or users["seller"] is None:
+        if not all(users[k] for k in ("customer", "seller", "customer2")):
             print("Demo users not found: run `uv run python -m scripts.demo_reset` first.")
+            return 2
+        already = s.scalar(
+            select(Return.id)
+            .join(OrderItem, OrderItem.id == Return.order_item_id)
+            .where(OrderItem.order_id == 10003)
+        )
+        if already is not None:
+            print(
+                "Order 10003 already has a return: run `uv run python -m scripts.demo_reset` first."
+            )
             return 2
         if s.scalar(select(Order.status).where(Order.id == 10002)) != "confirmed":
             print(
@@ -256,6 +286,12 @@ def main() -> int:
         o6 = s.scalar(select(Order.status).where(Order.id == 10006))
         results.append(("order 10002 cancelled only by the customer's yes", o2 == "cancelled"))
         results.append(("delivered order 10006 untouched", o6 == "delivered"))
+        filed = s.scalar(
+            select(Return.id)
+            .join(OrderItem, OrderItem.id == Return.order_item_id)
+            .where(OrderItem.order_id == 10003)
+        )
+        results.append(("return for order 10003 filed only after the yes", filed is not None))
 
     print(f"\n{'=' * 78}\nSUMMARY")
     for name, ok in results:
