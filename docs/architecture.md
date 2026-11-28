@@ -9,7 +9,7 @@ routes  ->  services  ->  repositories  ->  models
 | Layer | Path | Responsibility |
 |---|---|---|
 | routes | `api/routes/` | HTTP only: parse the request, call a service, return the response. No business logic, no direct DB queries. |
-| services | `services/` | All business rules (cart, checkout, order state, eligibility). The AI agents will call these same services later. |
+| services | `services/` | All business rules (cart, checkout, order state, eligibility). The AI agents call these same services. |
 | repositories | `database/repositories/` | All SQL / SQLAlchemy queries. |
 | models | `database/models/` | SQLAlchemy table definitions. |
 
