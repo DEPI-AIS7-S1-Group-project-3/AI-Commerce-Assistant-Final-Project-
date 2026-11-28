@@ -59,7 +59,7 @@ uv run python -m scripts.demo_reset
 uv run python -m scripts.demo_run --out demo-transcript.md
 ```
 
-It asks the 16 demo questions below and prints every answer. Read them. This run cancels order 10002,
+It asks the 18 demo questions below and prints every answer. Read them. This run cancels order 10002,
 so **run the reset (step 1) again afterwards**. If you see 429 in the output, add `--pause 4`.
 
 ## 3. Start everything (two terminals)
@@ -110,6 +110,13 @@ Open the assistant page. Use a new chat for each block (the «محادثة جد�
 15. أيوه (typed again, right after) → "nothing is waiting for your confirmation": no second cancel
 16. عايز أرجّع طلب 10030 → checked against the return window
 
+**E. Log out, log in as `customer02@example.com` (a successful return)**
+
+17. عايز أرجّع طلب 10003 لأن الموبايل فيه عيب في الشاشة → the order was delivered 3 days ago, so it is inside
+    the 14-day window: the assistant asks for confirmation first
+18. press **أيوه** → the return is filed. Open **طلباتي** → order 10003: the status is now «طلب إرجاع» and the
+    item shows «طلب الإرجاع قيد المراجعة». (You can also file it by hand from that page with «طلب إرجاع».)
+
 What to point out while presenting: four agents behind one chat box; the router picks the agent by the
 role in the login token; nothing that changes data runs before the user presses yes; a seller only
 ever sees their own data.
@@ -123,5 +130,5 @@ ever sees their own data.
 | The data looks fake | `VITE_USE_MOCK` is still `true`. Change it and restart `npm run dev` |
 | The assistant answers "assistant unavailable" (503) | Every model failed: no keys, or all hit their limit. Check the keys and wait a minute |
 | Answers are slow or "too many messages" (429) | Free-tier limits, or more than 20 messages in a minute from one user. Wait a minute. Raise `ASSISTANT_RATE_LIMIT_PER_MINUTE` if needed |
-| The cancel question says order 10002 cannot be cancelled | It was cancelled in an earlier run. Stop the API and run step 1 |
+| The cancel question says order 10002 cannot be cancelled, or order 10003 already has a return | They were changed in an earlier run. Stop the API and run step 1 |
 | `demo_reset` fails | PostgreSQL is not running, or `DATABASE_URL` is wrong |

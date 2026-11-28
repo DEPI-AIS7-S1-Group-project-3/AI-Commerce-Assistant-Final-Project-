@@ -119,6 +119,10 @@ const dict = {
     ar: "المساعد مشغول حاليًا، حاول مرة أخرى بعد لحظات.",
     en: "The assistant is busy, try again in a moment.",
   },
+  "as.err.ratelimited": {
+    ar: "بعتّ رسائل كتير في وقت قصير. استنى دقيقة وجرّب تاني.",
+    en: "You sent many messages in a short time. Wait a minute and try again.",
+  },
   "as.err.retry": { ar: "إعادة المحاولة", en: "Retry" },
   "as.err.unauthorized": {
     ar: "انتهت صلاحية تسجيل الدخول. يرجى تسجيل الدخول مجددًا.",

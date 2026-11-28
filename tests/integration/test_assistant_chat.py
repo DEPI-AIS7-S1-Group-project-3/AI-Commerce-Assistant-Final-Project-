@@ -9,7 +9,7 @@ from ai_commerce_marketplace.api.main import create_app
 from ai_commerce_marketplace.api.routes.assistant import get_llm
 from ai_commerce_marketplace.core.security import create_access_token
 from ai_commerce_marketplace.database.models.conversation import ChatMessage, Conversation
-from ai_commerce_marketplace.database.models.order import Order
+from ai_commerce_marketplace.database.models.order import Order, Return
 from ai_commerce_marketplace.database.session import get_session
 from ai_commerce_marketplace.llm import AllProvidersFailed
 from tests import factories as f
@@ -286,3 +286,28 @@ def test_the_next_turn_knows_which_products_were_shown(session):
     assert "never show or quote" in history_text
     # and the note is for the model only: the stored reply the user sees is untouched
     assert "Internal note" not in first["reply"]
+
+
+def test_a_return_is_filed_only_after_the_yes(session):
+    user = f.make_user(session)
+    now = datetime.now(UTC)
+    order = f.make_order(
+        session,
+        customer_id=user.id,
+        status="delivered",
+        created_at=now - timedelta(days=4),
+        delivered_at=now - timedelta(days=1),
+    )
+    item = f.make_order_item(session, order)
+    args = {"order_id": order.id, "order_item_id": item.id, "reason_code": "defective"}
+    llm = FakeLLM(call("request_return", args), say("متأكد؟"))
+    first = handle_chat(session, llm, user, f"عايز أرجّع طلب {order.id} فيه عيب")
+    assert first.needs_confirmation is not None
+    assert session.scalar(select(Return.id)) is None  # asked, nothing filed yet
+
+    second = handle_chat(session, llm, user, "أيوه", first.conversation_id)
+    assert second.agent == "order_actions"
+    assert len(llm.sent) == 2  # the yes did not reach the model
+    filed = session.scalars(select(Return)).all()
+    assert len(filed) == 1 and filed[0].order_item_id == item.id
+    assert filed[0].reason_code == "defective"
