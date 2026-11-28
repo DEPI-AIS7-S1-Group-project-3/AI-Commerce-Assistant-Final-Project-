@@ -2,8 +2,12 @@
 
 An Egyptian electronics marketplace (mobiles, laptops, audio & accessories), built as the DEPI AIS7 final project (Group 3).
 
-- **Phase 1 (current):** a complete store with no AI: customers, sellers, catalog, cart, orders, cancellations, returns, reviews and policies.
-- **Phase 2 (planned):** AI agents (Shopping, Support, Seller, Order Actions) that call the same services and the same database.
+The store and the assistant are both complete and run together:
+
+- **The store:** customers, sellers, catalog, cart, checkout, orders, cancellations and returns, behind a FastAPI backend and a React frontend (Arabic first, English too, light and dark).
+- **The assistant (Dokkan Tech assistant):** one chat box backed by four AI agents (Shopping, Support, Order Actions, Seller) and a router. The agents call the same services as the API, and nothing that changes data runs before the customer confirms.
+
+To see it working, follow the [demo runbook](docs/demo-runbook.md).
 
 > All data in this project is synthetic and for demo purposes only.
 
@@ -17,6 +21,8 @@ An Egyptian electronics marketplace (mobiles, laptops, audio & accessories), bui
 | Validation / config | Pydantic v2, pydantic-settings |
 | API | FastAPI, Uvicorn |
 | Auth | JWT (PyJWT), argon2 password hashing |
+| AI | LangGraph (control flow only), our own provider-neutral LLM client with fallback: Gemini, Groq, OpenRouter |
+| Frontend | React, Vite, TypeScript, Tailwind, react-query (Arabic RTL, i18n) |
 | Tooling | uv, pytest, ruff, mypy, pre-commit, GitHub Actions |
 
 ## Getting started
@@ -48,7 +54,7 @@ Check that the tables exist:
 docker compose exec db psql -U app -d ai_commerce -c "\dt"
 ```
 
-You should see 15 tables plus `alembic_version`.
+You should see 17 tables plus `alembic_version` (15 store tables and the two chat tables).
 
 ### Running the tests
 
@@ -76,6 +82,53 @@ uv run uvicorn ai_commerce_marketplace.api.main:app --reload
 Interactive docs (OpenAPI): http://localhost:8000/docs
 Full endpoint reference: [docs/api-contracts.md](docs/api-contracts.md)
 
+## The AI assistant
+
+One endpoint, `POST /assistant/chat`, one chat box in the frontend. Behind it:
+
+```
+message -> prepare -> confirm? -> route -> agent -> guard -> persist -> reply
+```
+
+| Agent | Who can use it | What it does (tools) |
+|---|---|---|
+| Shopping | visitor, customer | search, compare, reviews summary, product details (5 tools) |
+| Support | visitor, customer | policies, order status, warranty, return status (7 tools) |
+| Order Actions | customer | cancel and return with eligibility checks (6 tools) |
+| Seller | seller | own sales, top products, stock, returns, reviews (7 tools) |
+
+How it stays safe and predictable (details in [docs/router-decisions.md](docs/router-decisions.md)):
+
+- **Role comes from the token.** A visitor gets Shopping and Support, a customer adds Order Actions, a seller gets only the Seller agent, and it reads only that seller's own data.
+- **Rules first, model second.** Plain keyword rules route most messages; the model is asked for a one-word label only when the rules cannot decide.
+- **Nothing changes without a yes.** Order Actions only prepares an action; the server stores it for 10 minutes and the router runs it after the customer presses "yes" (a closed list of yes words). The model never executes a cancellation.
+- **Reply guard.** Internal tool names, ids and codes never reach the customer; a false "I cancelled it" claim is replaced; unsupported numbers are flagged.
+- **Provider fallback.** `LLM_PROVIDERS` is an ordered list (for example `gemini,groq,openrouter=vendor/model:free`); a provider that is rate limited rests for 20 seconds. Check your models with `uv run python -m scripts.llm_probe`.
+- **Limits and errors.** 20 messages per minute per user (`429 rate_limited`), `503 assistant_unavailable` when every model fails, and a conversation is reachable only by its owner.
+
+### Checking the assistant
+
+| Command | What it checks |
+|---|---|
+| `uv run python -m scripts.router_eval` | the router on labelled messages, with the real model |
+| `uv run python -m scripts.chat_smoke` | end to end: cancel with confirmation, visitor limits |
+| `uv run python -m scripts.demo_run --out demo-transcript.md` | the 16 demo questions, with a transcript to read |
+| `uv run python -m scripts.demo_reset` | puts the demo data back to its starting state |
+| `uv run python -m scripts.check_tool_schemas` | every tool schema is strict enough for the models |
+
+Each agent also has an eval set in `tests/integration/` that runs without a model. The frontend contract for the chat response is in [docs/frontend-chat-contract.md](docs/frontend-chat-contract.md).
+
+## Running the frontend
+
+```bash
+cd frontend
+npm ci
+cp .env.example .env     # set VITE_USE_MOCK=false and VITE_API_URL=http://localhost:8000
+npm run dev
+```
+
+`VITE_USE_MOCK=true` shows fake data without a backend; use `false` for the real store and assistant. These two keys belong in `frontend/.env` only, not in the root `.env`.
+
 ## Backend core (M1)
 
 The API is a thin layer over services:
@@ -85,7 +138,7 @@ routes  ->  services  ->  repositories / models
 ```
 
 - **Routes** (`api/routes/`): HTTP only, no business logic.
-- **Services** (`services/`): all business rules. The AI agents will call these same services.
+- **Services** (`services/`): all business rules. The AI agents call these same services.
 - Identity (`customer_id`) always comes from the JWT, never from the request body.
 - Every error has the same shape `{code, message, details}` and every response carries an `X-Request-ID` header.
 
@@ -102,7 +155,7 @@ Key design decisions:
 - **Checkout is atomic.** Product rows are locked (`SELECT ... FOR UPDATE`, ordered by id to avoid deadlocks); any failure rolls everything back. A real concurrency test proves two customers racing for the last unit cannot oversell.
 - **Prices and addresses are snapshotted** on the order at purchase time.
 - **One place changes order status.** `services/order_state.py` validates the transition and writes `order_status_history` (the future audit trail).
-- **Eligibility rules are pure functions** (`services/order_rules.py`): cancel only before shipping; return within 14 days of delivery (day 14 accepted, day 15 rejected). The Order Actions Agent will call these instead of deciding by itself.
+- **Eligibility rules are pure functions** (`services/order_rules.py`): cancel only before shipping; return within 14 days of delivery (day 14 accepted, day 15 rejected). The Order Actions agent call these instead of deciding by itself.
 - **Role is read from the database,** not trusted from the token.
 
 Shipping: 60 EGP per order, free from 5000 EGP. Payment: `cod` is pending, `wallet`/`card` are simulated as paid.
@@ -128,9 +181,14 @@ src/ai_commerce_marketplace/
   schemas/       request/response models (auth, address, cart, order, specs)
   services/      auth, addresses, cart, checkout, orders, order_state, order_rules, order_actions
   nlp/           Arabic text normalization for search
+  agents/        runner, catalog, tool_specs, shopping/ support/ order_actions/ seller/, router/ (LangGraph)
+  llm/           provider-neutral LLM client: Gemini, Groq, OpenRouter, fallback and cooldown
+frontend/        React + Vite app (store and assistant)
+scripts/         seed, demo_reset, demo_run, router_eval, chat_smoke, llm_probe
 migrations/      Alembic environment and versions
 tests/           pytest suite (real PostgreSQL)
-docs/            architecture.md, api-contracts.md, development-guide.md, demo-data.md
+docs/            architecture.md, api-contracts.md, development-guide.md, demo-data.md,
+                 demo-runbook.md, router-decisions.md, seller-metrics.md
 data/raw/        seed data (JSON); scripts/seed_generator/ regenerates part of it
 static/products/ placeholder product images
 .github/         CI workflow (ruff, mypy, pytest)
@@ -139,7 +197,7 @@ docker-compose.yml
 
 ## Database
 
-15 tables:
+17 tables (15 store tables and `conversations` and `chat_messages` for the assistant):
 
 | Group | Tables |
 |---|---|
@@ -148,6 +206,7 @@ docker-compose.yml
 | Cart | `carts`, `cart_items` |
 | Orders | `orders`, `order_items`, `order_status_history`, `returns` |
 | Content | `reviews`, `policies` |
+| Assistant | `conversations`, `chat_messages` |
 
 Key design decisions:
 
