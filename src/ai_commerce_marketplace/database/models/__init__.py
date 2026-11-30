@@ -6,6 +6,7 @@ from ai_commerce_marketplace.database.models.catalog import (
     ProductImage,
 )
 from ai_commerce_marketplace.database.models.conversation import ChatMessage, Conversation
+from ai_commerce_marketplace.database.models.knowledge import KnowledgeChunk, KnowledgeDocument
 from ai_commerce_marketplace.database.models.order import (
     Order,
     OrderItem,
@@ -25,6 +26,8 @@ __all__ = [
     "Category",
     "ChatMessage",
     "Conversation",
+    "KnowledgeChunk",
+    "KnowledgeDocument",
     "Order",
     "OrderItem",
     "OrderStatusHistory",

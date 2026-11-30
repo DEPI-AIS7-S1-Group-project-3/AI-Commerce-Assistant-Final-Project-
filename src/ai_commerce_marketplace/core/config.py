@@ -1,4 +1,4 @@
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_JWT_SECRET = "dev-only-change-me-not-for-production-use"
@@ -13,6 +13,12 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
     env: str = "development"
 
+    # Documents uploaded for retrieval (see docs/rag-ingestion.md).
+    rag_max_file_mb: int = Field(default=5, ge=1, le=50)
+    rag_max_documents_per_store: int = Field(default=50, ge=1)
+    rag_chunk_size: int = Field(default=900, ge=100, le=4000)  # characters
+    rag_chunk_overlap: int = Field(default=150, ge=0)
+
     # LLM layer. LLM_PROVIDERS is ordered: first = primary, the rest = fallbacks.
     llm_providers: str = "gemini,groq,openrouter"
     llm_timeout_s: float = 30.0
@@ -26,6 +32,12 @@ class Settings(BaseSettings):
     openrouter_api_key: str | None = None
     openai_api_key: str | None = None
     anthropic_api_key: str | None = None
+
+    @model_validator(mode="after")
+    def _check_chunk_overlap(self) -> "Settings":
+        if self.rag_chunk_overlap >= self.rag_chunk_size // 2:
+            raise ValueError("RAG_CHUNK_OVERLAP must be less than half of RAG_CHUNK_SIZE")
+        return self
 
     @model_validator(mode="after")
     def _reject_dev_secret_in_production(self) -> "Settings":

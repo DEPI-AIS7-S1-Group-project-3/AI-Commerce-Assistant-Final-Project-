@@ -33,6 +33,9 @@ Settings are read from environment variables or `.env` (see `.env.example`):
 | `JWT_SECRET` | signing key for auth tokens | `dev-only-change-me-not-for-production-use` (development only) |
 | `CORS_ORIGINS` | allowed frontend origins (JSON list) | `["http://localhost:5173"]` |
 | `ENV` | `development` or `production` | `development` |
+| `RAG_MAX_FILE_MB` | largest document a seller may upload | `5` |
+| `RAG_MAX_DOCUMENTS_PER_STORE` | documents kept per store | `50` |
+| `RAG_CHUNK_SIZE` / `RAG_CHUNK_OVERLAP` | chunk length and overlap, in characters | `900` / `150` |
 
 Never commit a real `.env` or a real secret. All data in this project is synthetic.
 

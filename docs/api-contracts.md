@@ -108,6 +108,17 @@ Errors: `order_item_not_found` (404, also for someone else's item), `not_deliver
 `body_md` is Markdown; `sections` are its numbered `## n.` headings (for a table of contents and for RAG).
 Unknown slug: `policy_not_found` (404).
 
+## Store documents (seller)
+
+| Method | Path | Body | Success |
+|---|---|---|---|
+| POST | `/seller/documents` | multipart: `file` (PDF, DOCX, TXT), optional `policy_type` | 201 document with `chunks` |
+| GET | `/seller/documents` | | 200 documents of the seller's store, newest first |
+| GET | `/seller/documents/{id}` | | 200 document with `chunks` |
+| DELETE | `/seller/documents/{id}` | | 204 |
+
+The store comes from the token. Error codes and limits: [rag-ingestion.md](rag-ingestion.md).
+
 ## Health
 
 `GET /health` -> `{status: "ok", version}`.

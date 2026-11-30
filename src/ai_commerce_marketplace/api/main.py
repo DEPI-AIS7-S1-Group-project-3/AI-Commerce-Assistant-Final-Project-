@@ -17,6 +17,7 @@ from ai_commerce_marketplace.api.routes import (
     cart,
     catalog,
     health,
+    knowledge,
     orders,
     policies,
     products,
@@ -98,6 +99,7 @@ def create_app() -> FastAPI:
     app.include_router(policies.router)
     app.include_router(reviews.router)
     app.include_router(seller.router)
+    app.include_router(knowledge.router)
     app.mount("/static", StaticFiles(directory=STATIC_DIR, check_dir=False), name="static")
     return app
 

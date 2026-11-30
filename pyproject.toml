@@ -19,6 +19,9 @@ dependencies = [
     "sqlalchemy>=2.0",
     "uvicorn[standard]>=0.54.0",
     "langgraph>=1.2.24",
+    "python-docx>=1.2.0",
+    "python-multipart>=0.0.34",
+    "pdfminer-six>=20260107",
 ]
 
 [project.scripts]

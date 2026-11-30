@@ -75,6 +75,18 @@ class PolicyCategory(StrEnum):
     CANCELLATION = "cancellation"
 
 
+class PolicyType(StrEnum):
+    """Topic of a document a store uploads for the assistant (wider than the platform pages)."""
+
+    SHIPPING = "shipping"
+    RETURNS = "returns"
+    WARRANTY = "warranty"
+    CANCELLATION = "cancellation"
+    PAYMENT = "payment"
+    PRIVACY = "privacy"
+    GENERAL = "general"  # anything else, or a document that covers several topics
+
+
 def enum_check(column: str, enum_cls: type[StrEnum]) -> str:
     values = ", ".join(f"'{e.value}'" for e in enum_cls)
     return f"{column} IN ({values})"
