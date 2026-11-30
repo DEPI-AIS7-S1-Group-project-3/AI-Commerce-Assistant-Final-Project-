@@ -54,7 +54,7 @@ Check that the tables exist:
 docker compose exec db psql -U app -d ai_commerce -c "\dt"
 ```
 
-You should see 17 tables plus `alembic_version` (15 store tables and the two chat tables).
+You should see 19 tables plus `alembic_version` (15 store tables, two chat tables and two document tables).
 
 ### Running the tests
 
@@ -181,6 +181,7 @@ src/ai_commerce_marketplace/
   schemas/       request/response models (auth, address, cart, order, specs)
   services/      auth, addresses, cart, checkout, orders, order_state, order_rules, order_actions
   nlp/           Arabic text normalization for search
+  rag/           document parsing, cleaning, chunking and metadata (docs/rag-ingestion.md)
   agents/        runner, catalog, tool_specs, shopping/ support/ order_actions/ seller/, router/ (LangGraph)
   llm/           provider-neutral LLM client: Gemini, Groq, OpenRouter, fallback and cooldown
 frontend/        React + Vite app (store and assistant)
@@ -188,7 +189,7 @@ scripts/         seed, demo_reset, demo_run, router_eval, chat_smoke, llm_probe
 migrations/      Alembic environment and versions
 tests/           pytest suite (real PostgreSQL)
 docs/            architecture.md, api-contracts.md, development-guide.md, demo-data.md,
-                 demo-runbook.md, router-decisions.md, seller-metrics.md
+                 demo-runbook.md, router-decisions.md, seller-metrics.md, rag-ingestion.md
 data/raw/        seed data (JSON); scripts/seed_generator/ regenerates part of it
 static/products/ placeholder product images
 .github/         CI workflow (ruff, mypy, pytest)
@@ -197,7 +198,7 @@ docker-compose.yml
 
 ## Database
 
-17 tables (15 store tables and `conversations` and `chat_messages` for the assistant):
+19 tables (15 store tables, `conversations` and `chat_messages` for the assistant, and two for uploaded documents):
 
 | Group | Tables |
 |---|---|
@@ -207,6 +208,7 @@ docker-compose.yml
 | Orders | `orders`, `order_items`, `order_status_history`, `returns` |
 | Content | `reviews`, `policies` |
 | Assistant | `conversations`, `chat_messages` |
+| Knowledge | `knowledge_documents`, `knowledge_chunks` |
 
 Key design decisions:
 
