@@ -6,7 +6,7 @@ import { ApiError, USE_MOCK } from "@/api/config";
 import { useOrder, useOrderActions } from "@/hooks/useOrders";
 import { useI18n, type TKey } from "@/lib/i18n";
 import { fill, formatPrice } from "@/lib/format";
-import { RETURN_WINDOW_DAYS, blockKey, fmtDate, statusClass, statusKey } from "@/lib/orders";
+import { blockKey, fmtDate, statusClass, statusKey } from "@/lib/orders";
 import AddressText from "@/components/AddressText";
 
 const REASONS: ReturnReason[] = ["defective", "not_as_described", "wrong_item", "damaged_in_shipping", "changed_mind", "other"];
@@ -158,10 +158,7 @@ function ItemRow({ order, item }: { order: OrderDetail; item: OrderItem }) {
   const [note, setNote] = useState("");
   const [invalid, setInvalid] = useState(false);
 
-  const until =
-    order.delivered_at && item.can_return
-      ? new Date(new Date(order.delivered_at).getTime() + RETURN_WINDOW_DAYS * 86400000).toISOString()
-      : null;
+  const until = item.can_return ? order.return_deadline : null;
   const err =
     requestReturn.error instanceof ApiError ? blockKey(requestReturn.error.code) : requestReturn.error ? "ord.err.generic" : null;
 
