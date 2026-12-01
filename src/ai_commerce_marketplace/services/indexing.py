@@ -8,7 +8,7 @@ sync cheap to repeat, and it is how a failed upload-time indexing is repaired.
 
 import hashlib
 import logging
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
@@ -22,6 +22,7 @@ from ai_commerce_marketplace.database.models import KnowledgeChunk, KnowledgeDoc
 from ai_commerce_marketplace.database.models.policy import Policy
 from ai_commerce_marketplace.database.session import SessionLocal
 from ai_commerce_marketplace.rag.embeddings import Embedder, GeminiEmbedder, Passage
+from ai_commerce_marketplace.rag.lexical import SparseTerms, passage_terms
 from ai_commerce_marketplace.rag.metadata import chunk_payload, detect_language
 from ai_commerce_marketplace.rag.vector_store import (
     HASH_KEY,
@@ -34,6 +35,7 @@ from ai_commerce_marketplace.rag.vector_store import (
     point_id,
 )
 from ai_commerce_marketplace.services.policies import split_sections
+from ai_commerce_marketplace.services.policy_search import index_terms
 
 logger = logging.getLogger(__name__)
 
@@ -85,8 +87,18 @@ def platform_entries(session: Session) -> list[Entry]:
     return entries
 
 
-def store_entries(session: Session, document_id: int | None = None) -> list[Entry]:
-    """One entry per chunk of the sellers' documents (or of one document)."""
+def keyword_vector(passage: Passage) -> SparseTerms:
+    return passage_terms(index_terms(passage.text), index_terms(passage.title or ""))
+
+
+def store_entries(
+    session: Session,
+    document_id: int | None = None,
+    *,
+    chunk_ids: Collection[int] | None = None,
+    store_ids: Collection[int] | None = None,
+) -> list[Entry]:
+    """One entry per chunk of the sellers' documents, optionally narrowed down."""
     query = (
         select(KnowledgeChunk, KnowledgeDocument, Seller.store_name)
         .join(KnowledgeDocument, KnowledgeChunk.document_id == KnowledgeDocument.id)
@@ -95,6 +107,10 @@ def store_entries(session: Session, document_id: int | None = None) -> list[Entr
     )
     if document_id is not None:
         query = query.where(KnowledgeDocument.id == document_id)
+    if chunk_ids is not None:
+        query = query.where(KnowledgeChunk.id.in_(chunk_ids))
+    if store_ids is not None:
+        query = query.where(KnowledgeDocument.store_id.in_(store_ids))
     return [
         Entry(
             id=point_id(f"chunk/{chunk.id}"),
@@ -115,7 +131,9 @@ class Indexer:
         self.store = store
 
     def _hash(self, entry: Entry) -> str:
-        text = self.embedder.format_passage(entry.passage)
+        """Changes when either vector would: the embedded text or the keyword terms."""
+        keywords = keyword_vector(entry.passage)
+        text = f"{self.embedder.format_passage(entry.passage)}\n{keywords}"
         return hashlib.sha256(text.encode()).hexdigest()
 
     def _write(self, entries: Sequence[Entry], existing: dict[str, dict[str, Any]]) -> SyncReport:
@@ -137,7 +155,7 @@ class Indexer:
             batch = changed[start : start + size]
             vectors = self.embedder.embed_passages([entry.passage for entry, _ in batch])
             self.store.upsert(
-                Point(entry.id, vector, payload)
+                Point(entry.id, vector, keyword_vector(entry.passage), payload)
                 for (entry, payload), vector in zip(batch, vectors, strict=True)
             )
         return SyncReport(embedded=len(changed), updated=updated, unchanged=unchanged)
