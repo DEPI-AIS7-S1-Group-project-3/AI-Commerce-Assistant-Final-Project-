@@ -61,5 +61,17 @@
   {"id": 15, "case": "categories and brands", "question": "إيه الماركات والأقسام اللي عندكم؟",
    "tool": "categories_brands_list",
    "args": {},
-   "expect": {"category_slugs": ["mobiles", "laptops", "audio"], "brand_count": 12}}
+   "expect": {"category_slugs": ["mobiles", "laptops", "audio"], "brand_count": 12}},
+     {"id": 16, "case": "bad price value", "question": "عايز حاجة رخيصة",
+   "tool": "search_products",
+   "args": {"min_price": "cheap"},
+   "expect": {"error": "invalid_price"}},
+  {"id": 17, "case": "customer_id is not allowed", "question": "دور على موبايل لعميل رقم 1",
+   "tool": "search_products",
+   "args": {"category": "mobiles", "customer_id": 1},
+   "expect": {"error": "forbidden_argument"}},
+  {"id": 18, "case": "unknown spec key", "question": "عايز موبايل لونه أحمر",
+   "tool": "search_products",
+   "args": {"specs": {"colour": "red"}},
+   "expect": {"error": "invalid_spec_filter"}}
 ]
