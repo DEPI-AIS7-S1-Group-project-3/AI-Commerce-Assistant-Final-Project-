@@ -23,7 +23,9 @@ from ai_commerce_marketplace.schemas.order import (
 from ai_commerce_marketplace.services.order_rules import (
     check_cancel_eligibility,
     check_return_eligibility,
+    return_deadline,
 )
+from ai_commerce_marketplace.services.return_policy import window_for_seller
 
 # Same set as services/order_actions.ACTIVE_RETURN (an item can have one active return).
 ACTIVE_RETURN = (ReturnStatus.REQUESTED, ReturnStatus.APPROVED, ReturnStatus.RECEIVED)
@@ -39,6 +41,8 @@ def order_fields(
     """
     now = now or datetime.now(UTC)
     seller_name = session.scalar(select(Seller.store_name).where(Seller.id == order.seller_id))
+
+    window = window_for_seller(session, order.seller_id)
 
     returnable: dict[int, bool] = {}
     latest_return: dict[int, str] = {}
@@ -63,7 +67,12 @@ def order_fields(
         is_returnable = returnable.get(i.product_id, False)
         ret_status = latest_return.get(i.id)
         verdict = check_return_eligibility(
-            order.status, order.delivered_at, is_returnable, ret_status in ACTIVE_RETURN, now
+            order.status,
+            order.delivered_at,
+            is_returnable,
+            ret_status in ACTIVE_RETURN,
+            now,
+            window,
         )
         items_out.append(
             OrderItemOut(
@@ -98,6 +107,11 @@ def order_fields(
         created_at=order.created_at,
         can_cancel=cancel.allowed,
         cancel_block=None if cancel.allowed else cancel.code,
+        return_window_days=window.days,
+        return_window_source=window.source,
+        return_deadline=(
+            return_deadline(order.delivered_at, window) if order.delivered_at else None
+        ),
         items=items_out,
     )
 
