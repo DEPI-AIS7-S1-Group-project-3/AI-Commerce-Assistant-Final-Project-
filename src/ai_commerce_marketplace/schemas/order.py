@@ -1,6 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -42,6 +42,9 @@ class OrderOut(BaseModel):
     created_at: datetime
     can_cancel: bool  # computed with order_rules.check_cancel_eligibility
     cancel_block: str | None  # why can_cancel is False (already_shipped, ...)
+    return_window_days: int  # the window that applies (services/return_policy.py)
+    return_window_source: Literal["platform", "seller"]  # "seller" = longer than the minimum
+    return_deadline: datetime | None  # None until the order is delivered
     items: list[OrderItemOut]
 
 
