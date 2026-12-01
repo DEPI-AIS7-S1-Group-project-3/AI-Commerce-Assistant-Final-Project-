@@ -195,7 +195,9 @@ def test_check_cancel_after_shipping(session, ctx, customer):
     _move(session, order, S.CONFIRMED, S.SHIPPED)
     r = call_tool(ctx, "check_cancel_eligibility", {"order_id": order.id})
     assert (r["allowed"], r["reason_code"]) == (False, "already_shipped")
-    assert r["message_ar"] == MESSAGES_AR["already_shipped"]
+    # the message names the return window of this order
+    window = " (14 يوم من الاستلام)"
+    assert r["message_ar"] == MESSAGES_AR["already_shipped"].replace("{window}", window)
 
 
 def test_check_cancel_delivered_suggests_return(session, ctx, customer):
