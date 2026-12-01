@@ -9,6 +9,8 @@ from ai_commerce_marketplace.database.models.user import User
 from ai_commerce_marketplace.database.session import get_session
 from ai_commerce_marketplace.schemas.seller import (
     ProductPatchIn,
+    ReturnPolicyIn,
+    ReturnPolicyOut,
     SellerDashboardOut,
     SellerOrderOut,
     SellerProductOut,
@@ -16,6 +18,7 @@ from ai_commerce_marketplace.schemas.seller import (
 )
 from ai_commerce_marketplace.services import seller_dashboard as svc
 from ai_commerce_marketplace.services import seller_products as products_svc
+from ai_commerce_marketplace.services import seller_return_policy as return_policy_svc
 from ai_commerce_marketplace.services.seller_analytics import seller_id_for_user
 
 # Every route: seller login required; the seller id comes from the token, never from the request.
@@ -73,3 +76,18 @@ def update_product(
 ):
     sid = seller_id_for_user(session, user.id)
     return products_svc.update_product(session, sid, product_id, data)
+
+
+@router.get("/return-policy", response_model=ReturnPolicyOut)
+def get_return_policy(user: User = Depends(seller_only), session: Session = Depends(get_session)):
+    return return_policy_svc.get_policy(session, seller_id_for_user(session, user.id))
+
+
+@router.put("/return-policy", response_model=ReturnPolicyOut)
+def set_return_policy(
+    data: ReturnPolicyIn,
+    user: User = Depends(seller_only),
+    session: Session = Depends(get_session),
+):
+    sid = seller_id_for_user(session, user.id)
+    return return_policy_svc.set_window(session, sid, data.return_window_days)
