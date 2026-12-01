@@ -21,13 +21,19 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
+from qdrant_client import models
 from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 from sqlalchemy.orm import Session
 
 from ai_commerce_marketplace.core.config import settings
 from ai_commerce_marketplace.llm.errors import LLMError
 from ai_commerce_marketplace.rag.lexical import query_terms
-from ai_commerce_marketplace.rag.vector_store import SCOPE_STORE, Match, visible_to
+from ai_commerce_marketplace.rag.vector_store import (
+    SCOPE_STORE,
+    Match,
+    documents_of,
+    visible_to,
+)
 from ai_commerce_marketplace.services import indexing
 from ai_commerce_marketplace.services.policy_search import index_terms, search_policies
 
@@ -69,6 +75,8 @@ class Hit:
     chunk_id: int | None = None
     page_start: int | None = None
     page_end: int | None = None
+    policy_title: str | None = None  # marketplace policies only
+    heading: str | None = None  # marketplace policies only: the section's own title
 
 
 @dataclass(frozen=True)
@@ -115,6 +123,8 @@ def _hit(payload: dict[str, Any], score: float, similarity: float | None) -> Hit
         chunk_id=payload.get("chunk_id"),
         page_start=payload.get("page_start"),
         page_end=payload.get("page_end"),
+        policy_title=payload.get("policy_title"),
+        heading=payload.get("heading"),
     )
 
 
@@ -129,6 +139,8 @@ def _fallback(session: Session, question: str, limit: int) -> SearchResult:
             policy_type=h.doc.slug,  # the platform pages are named after their category
             score=h.score,
             version=h.doc.version,
+            policy_title=h.doc.policy_title,
+            heading=h.doc.title,
         )
         for h in search_policies(session, question, limit)
     )
@@ -143,6 +155,42 @@ def _embed(indexer: indexing.Indexer, question: str) -> list[float] | None:
         return None
 
 
+def _rank(
+    session: Session,
+    indexer: indexing.Indexer,
+    question: str,
+    vector: list[float] | None,
+    mode: SearchMode,
+    flt: models.Filter,
+    store_ids: Sequence[int],
+    limit: int,
+) -> list[Hit]:
+    """The best passages inside one filter."""
+    meaning: list[Match] = []
+    words: list[Match] = []
+    if vector is not None:
+        meaning = [
+            m
+            for m in indexer.store.search_meaning(vector, flt, CANDIDATES)
+            if m.score >= settings.rag_min_similarity
+        ]
+    if mode is not SearchMode.SEMANTIC:
+        terms = query_terms(index_terms(question, question=True))
+        words = indexer.store.search_keywords(terms, flt, CANDIDATES)
+
+    current = _current(session, [*meaning, *words], store_ids)
+    # Gone from the database: dropped before ranking, so it does not take a position.
+    meaning = [m for m in meaning if m.id in current]
+    words = [m for m in words if m.id in current]
+    if mode is SearchMode.HYBRID:
+        scores = fuse([[m.id for m in meaning], [m.id for m in words]])
+    else:
+        scores = {m.id: m.score for m in (meaning if mode is SearchMode.SEMANTIC else words)}
+    similarity = {m.id: m.score for m in meaning}
+    best = sorted(scores, key=lambda key: (-scores[key], key))[:limit]
+    return [_hit(current[key], scores[key], similarity.get(key)) for key in best]
+
+
 def search(
     session: Session,
     question: str,
@@ -150,8 +198,14 @@ def search(
     store_ids: Sequence[int] = (),
     limit: int = 5,
     mode: SearchMode = SearchMode.SEMANTIC,
+    per_scope: bool = False,
 ) -> SearchResult:
-    """The best passages for a question, best first."""
+    """The best passages for a question, best first.
+
+    With ``per_scope`` the marketplace policies and the store documents are ranked separately
+    and each gets up to ``limit`` results, policies first. A long store document then cannot
+    push the platform rule out of the results.
+    """
     question = question.strip()[:MAX_QUESTION_CHARS]
     limit = max(1, min(limit, MAX_RESULTS))
     if not question:
@@ -163,32 +217,17 @@ def search(
     vector = None if mode is SearchMode.KEYWORD else _embed(indexer, question)
     degraded = mode is not SearchMode.KEYWORD and vector is None
     used = SearchMode.KEYWORD if degraded else mode
-    flt = visible_to(store_ids)
-    meaning: list[Match] = []
-    words: list[Match] = []
+    if per_scope and store_ids:
+        filters = [visible_to(), documents_of(store_ids)]
+    else:
+        filters = [visible_to(store_ids)]
     try:
-        if vector is not None:
-            meaning = [
-                m
-                for m in indexer.store.search_meaning(vector, flt, CANDIDATES)
-                if m.score >= settings.rag_min_similarity
-            ]
-        if used is not SearchMode.SEMANTIC:
-            terms = query_terms(index_terms(question, question=True))
-            words = indexer.store.search_keywords(terms, flt, CANDIDATES)
+        hits = [
+            hit
+            for flt in filters
+            for hit in _rank(session, indexer, question, vector, used, flt, store_ids, limit)
+        ]
     except _INDEX_ERRORS:
         logger.exception("The vector index is unavailable: using the policy keyword search")
         return _fallback(session, question, limit)
-
-    current = _current(session, [*meaning, *words], store_ids)
-    # Gone from the database: dropped before ranking, so it does not take a position.
-    meaning = [m for m in meaning if m.id in current]
-    words = [m for m in words if m.id in current]
-    if used is SearchMode.HYBRID:
-        scores = fuse([[m.id for m in meaning], [m.id for m in words]])
-    else:
-        scores = {m.id: m.score for m in (meaning if used is SearchMode.SEMANTIC else words)}
-    similarity = {m.id: m.score for m in meaning}
-    best = sorted(scores, key=lambda key: (-scores[key], key))[:limit]
-    hits = tuple(_hit(current[key], scores[key], similarity.get(key)) for key in best)
-    return SearchResult(hits, used, degraded)
+    return SearchResult(tuple(hits), used, degraded)
