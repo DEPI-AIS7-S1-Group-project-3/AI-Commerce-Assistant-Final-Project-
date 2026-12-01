@@ -23,7 +23,7 @@ def main() -> int:
         "--mode",
         type=retrieval.SearchMode,
         choices=list(retrieval.SearchMode),
-        default=retrieval.SearchMode.HYBRID,
+        default=retrieval.SearchMode.SEMANTIC,
     )
     parser.add_argument("--limit", type=int, default=3)
     args = parser.parse_args()
