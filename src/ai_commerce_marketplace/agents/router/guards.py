@@ -5,6 +5,7 @@ Output rules (checked before a reply is returned):
 - the reply must not leak internals: tool names, ``customer_id`` / ``seller_id``, prompt words;
 - a reply may only say an order was cancelled or returned if ``execute_confirmed`` returned
   ``done: true`` in this same turn;
+- a Support reply keeps only the source notes that match a passage retrieved in this turn;
 - numbers in the reply should come from a tool result of this turn. A mismatch does not block
   the reply; it is listed in the trace so the eval can count it.
 """
@@ -14,6 +15,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from ai_commerce_marketplace.agents.support import citations
 from ai_commerce_marketplace.nlp.arabic import normalize_ar
 
 MAX_MESSAGE_CHARS = 2000
@@ -71,6 +73,7 @@ class GuardReport:
     false_action_claim: bool = False
     unsupported_numbers: list[int] = field(default_factory=list)
     internal_terms: list[str] = field(default_factory=list)  # snake_case words, flagged only
+    removed_citations: list[str] = field(default_factory=list)  # sources nothing supports
 
     @property
     def changed(self) -> bool:
@@ -84,6 +87,7 @@ def check_reply(
     tool_names: set[str],
     action_done: bool,
     allowed_numbers: frozenset[int] = frozenset(),
+    check_citations: bool = False,
 ) -> tuple[str, GuardReport]:
     report = GuardReport()
     if _INTERNAL.search(reply) or any(re.search(rf"\b{re.escape(n)}\b", reply) for n in tool_names):
@@ -94,6 +98,8 @@ def check_reply(
         return NO_ACTION_REPLACEMENT, report
 
     reply = _BRACKETED_CODE.sub("", reply)  # the Arabic wording stays, the code goes
+    if check_citations:
+        reply, report.removed_citations = citations.strip_unsupported(reply, tool_results)
     report.internal_terms = sorted(set(_IDENTIFIER.findall(reply)))  # whatever is left: flagged
     known = _ints(user_message) | set(allowed_numbers)
     for _, result in tool_results:
