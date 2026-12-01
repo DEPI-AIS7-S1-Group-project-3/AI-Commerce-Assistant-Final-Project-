@@ -8,7 +8,7 @@ cd AI-Commerce-Assistant-Final-Project-
 cp .env.example .env        # Windows PowerShell: Copy-Item .env.example .env
 make setup                  # install dependencies
 uv run pre-commit install   # one time per machine
-make up                     # start PostgreSQL (waits for the healthcheck)
+make up                     # start PostgreSQL and Qdrant
 make migrate                # create all tables
 make seed                   # load demo data
 make test                   # runs tests (creates ai_commerce_test if missing)
@@ -22,6 +22,7 @@ make test                   # runs tests (creates ai_commerce_test if missing)
 | `make format` | auto-fix with ruff |
 | `make test` | start db, create test db if needed, run pytest |
 | `make up` / `make down` | start / stop the containers |
+| `make index` | bring the vector index up to date ([rag-indexing.md](rag-indexing.md)) |
 
 ## Configuration
 
@@ -36,6 +37,9 @@ Settings are read from environment variables or `.env` (see `.env.example`):
 | `RAG_MAX_FILE_MB` | largest document a seller may upload | `5` |
 | `RAG_MAX_DOCUMENTS_PER_STORE` | documents kept per store | `50` |
 | `RAG_CHUNK_SIZE` / `RAG_CHUNK_OVERLAP` | chunk length and overlap, in characters | `900` / `150` |
+| `QDRANT_URL` / `QDRANT_API_KEY` | vector index; empty URL turns indexing off | empty |
+| `QDRANT_COLLECTION` | collection name prefix | `knowledge` |
+| `EMBEDDING_MODEL` / `EMBEDDING_DIMENSIONS` | Gemini embedding model and vector size | `gemini-embedding-2` / `768` |
 
 Never commit a real `.env` or a real secret. All data in this project is synthetic.
 
@@ -48,7 +52,7 @@ make db-reset   # downgrade to base, then upgrade to head
 make seed       # reload demo data
 ```
 
-Full wipe, including the Docker volume:
+Full wipe, including the Docker volumes (database and vector index):
 
 ```bash
 docker compose down -v
