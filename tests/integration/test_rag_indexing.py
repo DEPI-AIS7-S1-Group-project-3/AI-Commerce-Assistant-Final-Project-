@@ -103,6 +103,8 @@ def test_platform_policies_are_indexed_without_any_upload(session, indexer):
         "language": "ar",
         "section_title": "سياسة الإرجاع > 1. المدة",
         "section_no": 1,
+        "policy_title": "سياسة الإرجاع",
+        "heading": "المدة",
         "content": "ترجع المنتج خلال 14 يوم.",
     }
     assert "store_id" not in first
