@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     qdrant_collection: str = "knowledge"  # prefix; the model and size are added to it
     embedding_model: str = "gemini-embedding-2"
     embedding_dimensions: int = Field(default=768, ge=128, le=3072)
+    # Passages whose meaning is less similar to the question than this are ignored. 0 = keep
+    # all; calibrate with scripts/retrieval_eval.py.
+    rag_min_similarity: float = Field(default=0.0, ge=0.0, le=1.0)
 
     # LLM layer. LLM_PROVIDERS is ordered: first = primary, the rest = fallbacks.
     llm_providers: str = "gemini,groq,openrouter"
