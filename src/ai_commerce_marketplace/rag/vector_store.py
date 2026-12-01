@@ -1,4 +1,4 @@
-"""The Qdrant collection that holds one vector per passage.
+"""The Qdrant collection that holds each passage as a meaning vector and a keyword vector.
 
 PostgreSQL stays the source of truth: everything here can be rebuilt from it. Each point has a
 ``scope``: ``platform`` for the marketplace policies, ``store`` for a seller's document, which
@@ -14,9 +14,14 @@ from typing import Any
 from qdrant_client import QdrantClient, models
 from qdrant_client.http.exceptions import UnexpectedResponse
 
+from ai_commerce_marketplace.rag.lexical import SparseTerms
+
 SCOPE_PLATFORM = "platform"
 SCOPE_STORE = "store"
 HASH_KEY = "embedding_hash"
+DENSE = "dense"
+KEYWORDS = "keywords"
+SCHEMA_VERSION = "v2"  # part of the name: a new layout starts a new collection
 _PAGE = 256
 
 _INDEXED_FIELDS = {
@@ -33,14 +38,27 @@ def point_id(key: str) -> str:
 
 
 def collection_name(prefix: str, model: str, dimensions: int) -> str:
-    return re.sub(r"[^A-Za-z0-9_-]+", "-", f"{prefix}_{model}_{dimensions}")
+    name = f"{prefix}_{model}_{dimensions}_{SCHEMA_VERSION}"
+    return re.sub(r"[^A-Za-z0-9_-]+", "-", name)
 
 
 @dataclass(frozen=True)
 class Point:
     id: str
     vector: Sequence[float]
+    keywords: SparseTerms
     payload: Mapping[str, Any]
+
+
+@dataclass(frozen=True)
+class Match:
+    id: str
+    score: float
+    payload: Mapping[str, Any]
+
+
+def _sparse(terms: SparseTerms) -> models.SparseVector:
+    return models.SparseVector(indices=list(terms.indices), values=list(terms.values))
 
 
 def _match(key: str, value: str | int) -> models.FieldCondition:
@@ -49,6 +67,15 @@ def _match(key: str, value: str | int) -> models.FieldCondition:
 
 def document_filter(document_id: int) -> models.Filter:
     return models.Filter(must=[_match("scope", SCOPE_STORE), _match("document_id", document_id)])
+
+
+def visible_to(store_ids: Sequence[int] = ()) -> models.Filter:
+    """The marketplace policies, plus the documents of these stores and of no other store."""
+    allowed: list[models.Condition] = [models.Filter(must=[_match("scope", SCOPE_PLATFORM)])]
+    if store_ids:
+        own = models.FieldCondition(key="store_id", match=models.MatchAny(any=list(store_ids)))
+        allowed.append(models.Filter(must=[_match("scope", SCOPE_STORE), own]))
+    return models.Filter(should=allowed)
 
 
 class VectorStore:
@@ -64,9 +91,14 @@ class VectorStore:
         try:
             self.client.create_collection(
                 self.collection,
-                vectors_config=models.VectorParams(
-                    size=self.dimensions, distance=models.Distance.COSINE
-                ),
+                vectors_config={
+                    DENSE: models.VectorParams(
+                        size=self.dimensions, distance=models.Distance.COSINE
+                    )
+                },
+                sparse_vectors_config={
+                    KEYWORDS: models.SparseVectorParams(modifier=models.Modifier.IDF)
+                },
             )
         except (UnexpectedResponse, ValueError):
             # Two uploads at the same moment: the other one created it.
@@ -77,11 +109,42 @@ class VectorStore:
 
     def upsert(self, points: Iterable[Point]) -> None:
         batch = [
-            models.PointStruct(id=p.id, vector=list(p.vector), payload=dict(p.payload))
+            models.PointStruct(
+                id=p.id,
+                vector={DENSE: list(p.vector), KEYWORDS: _sparse(p.keywords)},
+                payload=dict(p.payload),
+            )
             for p in points
         ]
         if batch:
             self.client.upsert(self.collection, points=batch, wait=True)
+
+    def search_meaning(
+        self, vector: Sequence[float], flt: models.Filter, limit: int
+    ) -> list[Match]:
+        return self._search(list(vector), DENSE, flt, limit)
+
+    def search_keywords(self, terms: SparseTerms, flt: models.Filter, limit: int) -> list[Match]:
+        if not terms.indices:
+            return []
+        return self._search(_sparse(terms), KEYWORDS, flt, limit)
+
+    def _search(
+        self,
+        query: list[float] | models.SparseVector,
+        using: str,
+        flt: models.Filter,
+        limit: int,
+    ) -> list[Match]:
+        found = self.client.query_points(
+            self.collection,
+            query=query,
+            using=using,
+            query_filter=flt,
+            limit=limit,
+            with_payload=True,
+        )
+        return [Match(str(p.id), p.score, dict(p.payload or {})) for p in found.points]
 
     def set_payload(self, id_: str, payload: Mapping[str, Any]) -> None:
         """Replace a point's metadata and keep its vector."""
