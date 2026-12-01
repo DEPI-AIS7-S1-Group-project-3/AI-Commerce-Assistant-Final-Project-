@@ -106,6 +106,12 @@ def test_the_right_section_comes_first_with_its_citation(session, stores, mode):
     assert (first.scope, first.store_id) == ("platform", None)
 
 
+def test_meaning_is_the_default(session, stores):
+    result = search(session, "رسوم الشحن")
+    assert (result.mode, result.degraded) == (SearchMode.SEMANTIC, False)
+    assert all(h.similarity is not None for h in result.hits)
+
+
 @pytest.mark.parametrize("mode", list(SearchMode))
 def test_store_documents_need_their_store(session, stores, mode):
     first, second = stores
