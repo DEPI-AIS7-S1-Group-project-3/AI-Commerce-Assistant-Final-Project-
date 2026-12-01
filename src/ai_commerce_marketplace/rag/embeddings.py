@@ -26,6 +26,8 @@ from ai_commerce_marketplace.llm.errors import (
 BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 MAX_BATCH = 100  # requests accepted by one batchEmbedContents call
 RETRY_DELAYS = (5.0, 10.0, 20.0, 40.0)  # seconds; long enough for a per-minute limit to reset
+QUERY_RETRY_DELAYS = (1.0,)  # a customer is waiting: fail soon and search by keywords instead
+QUERY_TIMEOUT_S = 10.0
 PROVIDER = "gemini-embeddings"
 
 logger = logging.getLogger(__name__)
@@ -73,6 +75,7 @@ class GeminiEmbedder:
         http: httpx.Client | None = None,
         sleep: Callable[[float], None] = time.sleep,
         retry_delays: Sequence[float] = RETRY_DELAYS,
+        query_retry_delays: Sequence[float] = QUERY_RETRY_DELAYS,
     ):
         if not api_key:
             raise NotConfiguredError("GEMINI_API_KEY is not set", provider=PROVIDER)
@@ -85,6 +88,7 @@ class GeminiEmbedder:
         self._http = http or httpx.Client()
         self._sleep = sleep
         self._retry_delays = tuple(retry_delays)
+        self._query_retry_delays = tuple(query_retry_delays)
 
     def __repr__(self) -> str:  # never print the key
         return f"GeminiEmbedder(model={self.model!r}, dimensions={self.dimensions})"
@@ -100,13 +104,18 @@ class GeminiEmbedder:
         texts = [self.format_passage(p) for p in passages]
         vectors: list[list[float]] = []
         for start in range(0, len(texts), self.batch_size):
-            vectors.extend(self._embed(texts[start : start + self.batch_size]))
+            batch = texts[start : start + self.batch_size]
+            vectors.extend(self._embed(batch, self._retry_delays, self.timeout))
         return vectors
 
     def embed_query(self, question: str) -> list[float]:
-        return self._embed([self.format_query(question)])[0]
+        text = self.format_query(question)
+        timeout = min(self.timeout, QUERY_TIMEOUT_S)
+        return self._embed([text], self._query_retry_delays, timeout)[0]
 
-    def _embed(self, texts: list[str]) -> list[list[float]]:
+    def _embed(
+        self, texts: list[str], delays: Sequence[float], timeout: float
+    ) -> list[list[float]]:
         payload = {
             "requests": [
                 {
@@ -117,7 +126,7 @@ class GeminiEmbedder:
                 for text in texts
             ]
         }
-        data = self._post(payload)
+        data = self._post(payload, delays, timeout)
         try:
             vectors = [item["values"] for item in data["embeddings"]]
         except (KeyError, TypeError) as e:
@@ -132,11 +141,11 @@ class GeminiEmbedder:
             )
         return [_unit(v) for v in vectors]
 
-    def _post(self, payload: dict[str, Any]) -> Any:
+    def _post(self, payload: dict[str, Any], delays: Sequence[float], timeout: float) -> Any:
         """POST, waiting and trying again on a rate limit or a temporary failure."""
-        for delay in (*self._retry_delays, None):
+        for delay in (*delays, None):
             try:
-                return self._post_once(payload)
+                return self._post_once(payload, timeout)
             except (RateLimitError, ProviderUnavailable) as e:
                 if delay is None:
                     raise
@@ -144,13 +153,13 @@ class GeminiEmbedder:
                 self._sleep(delay)
         raise AssertionError("unreachable")
 
-    def _post_once(self, payload: dict[str, Any]) -> Any:
+    def _post_once(self, payload: dict[str, Any], timeout: float) -> Any:
         try:
             resp = self._http.post(
                 f"{self.base_url}/models/{self.model}:batchEmbedContents",
                 headers={"x-goog-api-key": self.api_key},  # never in the URL, so never logged
                 json=payload,
-                timeout=self.timeout,
+                timeout=timeout,
             )
         except httpx.TransportError as e:  # includes timeouts
             raise ProviderUnavailable(

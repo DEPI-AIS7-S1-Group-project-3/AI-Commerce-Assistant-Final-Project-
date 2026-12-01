@@ -40,6 +40,7 @@ Settings are read from environment variables or `.env` (see `.env.example`):
 | `QDRANT_URL` / `QDRANT_API_KEY` | vector index; empty URL turns indexing off | empty |
 | `QDRANT_COLLECTION` | collection name prefix | `knowledge` |
 | `EMBEDDING_MODEL` / `EMBEDDING_DIMENSIONS` | Gemini embedding model and vector size | `gemini-embedding-2` / `768` |
+| `RAG_MIN_SIMILARITY` | ignore passages less similar than this ([rag-retrieval.md](rag-retrieval.md)) | `0` |
 
 Never commit a real `.env` or a real secret. All data in this project is synthetic.
 

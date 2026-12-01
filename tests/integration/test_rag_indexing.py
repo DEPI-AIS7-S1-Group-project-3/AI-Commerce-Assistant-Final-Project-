@@ -233,9 +233,9 @@ def test_results_larger_than_one_page_are_all_read(session, indexer):
 
 def test_collection_name_changes_with_the_model_and_size():
     assert collection_name("knowledge", "gemini-embedding-2", 768) == (
-        "knowledge_gemini-embedding-2_768"
+        "knowledge_gemini-embedding-2_768_v2"
     )
-    assert collection_name("k", "org/model:v1", 8) == "k_org-model-v1_8"
+    assert collection_name("k", "org/model:v1", 8) == "k_org-model-v1_8_v2"
 
 
 # --- through the API -----------------------------------------------------------------------

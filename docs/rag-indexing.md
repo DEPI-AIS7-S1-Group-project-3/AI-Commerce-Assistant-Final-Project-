@@ -1,8 +1,8 @@
 # RAG indexing
 
 How the text in PostgreSQL becomes vectors in Qdrant: embedding model, embeddings and storage.
-Search and the Support Agent connection are **not** built yet: the assistant does not read the
-index.
+Searching it is described in [rag-retrieval.md](rag-retrieval.md). The Support Agent connection
+is **not** built yet: the assistant does not read the index.
 
 ## What is indexed
 
@@ -49,8 +49,10 @@ removes points that no longer have a source. If it stops halfway, the saved batc
   model family needs its own format in `rag/embeddings.py`.
 - Up to 100 texts per request. A rate limit or temporary error is retried after 5, 10, 20 and
   40 seconds.
-- The collection is named `<QDRANT_COLLECTION>_<model>_<dimensions>`. Changing the model or
-  size starts a new, empty collection: run `index_knowledge`. The old one is not deleted.
+- Each point also has a keyword vector (`rag/lexical.py`) for exact words.
+- The collection is named `<QDRANT_COLLECTION>_<model>_<dimensions>_v2` (`v2` is the layout
+  with both vectors). Changing the model, size or layout starts a new, empty collection: run
+  `index_knowledge`. The old one is not deleted; remove it from the dashboard.
 
 ## Point metadata
 
@@ -61,17 +63,9 @@ removes points that no longer have a source. If it stops halfway, the saved batc
 | `store_id`, `store_name`, `document_id`, `chunk_id`, `chunk_index`, `file_type`, `page_start`, `page_end` | | yes |
 | `embedding_hash` (hash of the embedded text) | yes | yes |
 
-## Rules for the search step
-
-- A search for a store must filter on `scope = platform` **or** (`scope = store` **and**
-  `store_id = <that store>`). Without the filter, one store's text reaches another's answers.
-- The index can lag behind the database (a failed delete). Confirm that a hit still exists in
-  PostgreSQL before quoting it.
-- Return eligibility never comes from retrieved text ([return-policy.md](return-policy.md)).
-
 ## Data sent to Google
 
-Policy sections, document chunks and (later) customer questions are sent to the Gemini API.
+Policy sections, document chunks and search questions are sent to the Gemini API.
 Google's terms for unpaid usage differ from paid usage on how submitted data may be used, so
 check them before indexing anything that is not demo data.
 

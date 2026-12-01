@@ -107,6 +107,17 @@ def _roots(word: str) -> set[str]:
     return roots
 
 
+def index_terms(text: str, *, question: bool = False) -> list[str]:
+    """The words of a text and their consonant skeletons, for the keyword side of the index.
+
+    A skeleton is marked with ``~`` so it only matches another skeleton. A question also gets
+    the colloquial price and duration synonyms.
+    """
+    words = _query_words(text) if question else tokens(text)
+    skeletons = [f"~{r}" for w in words for r in sorted(_roots(w)) if len(r) >= 3]
+    return words + skeletons
+
+
 def _trigrams(word: str) -> set[str]:
     padded = f"  {word} "
     return {padded[i : i + 3] for i in range(len(padded) - 2)}

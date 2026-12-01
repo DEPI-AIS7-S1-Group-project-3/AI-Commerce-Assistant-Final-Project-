@@ -111,15 +111,22 @@ def test_temporary_errors_are_retried(status):
         return httpx.Response(status) if len(calls) < 3 else ok(request)
 
     embedder, waits = make(handler)
-    assert len(embedder.embed_query("q")) == 128
+    assert len(embedder.embed_passages([Passage("p")])) == 1
     assert waits == [5.0, 10.0]
 
 
 def test_gives_up_after_the_last_retry():
     embedder, waits = make(lambda r: httpx.Response(429))
     with pytest.raises(RateLimitError):
-        embedder.embed_query("q")
+        embedder.embed_passages([Passage("p")])
     assert waits == [5.0, 10.0, 20.0, 40.0]
+
+
+def test_a_question_gives_up_quickly():
+    embedder, waits = make(lambda r: httpx.Response(429))
+    with pytest.raises(RateLimitError):
+        embedder.embed_query("q")
+    assert waits == [1.0]
 
 
 def test_network_errors_are_retried():
@@ -128,7 +135,7 @@ def test_network_errors_are_retried():
 
     embedder, waits = make(handler, retry_delays=(1.0,))
     with pytest.raises(ProviderUnavailable):
-        embedder.embed_query("q")
+        embedder.embed_passages([Passage("p")])
     assert waits == [1.0]
 
 

@@ -2,8 +2,8 @@
 
 How a file a seller uploads becomes chunks that retrieval can search. This covers receiving,
 parsing, cleaning, chunking and metadata. Embeddings and Qdrant are described in
-[rag-indexing.md](rag-indexing.md). Search and the Support Agent connection are **not** built
-yet: the assistant does not read these documents.
+[rag-indexing.md](rag-indexing.md), search in [rag-retrieval.md](rag-retrieval.md). The Support
+Agent connection is **not** built yet: the assistant does not read these documents.
 
 ## Flow
 
