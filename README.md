@@ -181,16 +181,16 @@ src/ai_commerce_marketplace/
   schemas/       request/response models (auth, address, cart, order, specs)
   services/      auth, addresses, cart, checkout, orders, order_state, order_rules, order_actions
   nlp/           Arabic text normalization for search
-  rag/           document parsing, chunking, embeddings and Qdrant (docs/rag-ingestion.md, rag-indexing.md)
+  rag/           documents, embeddings, Qdrant and hybrid search (docs/rag-*.md)
   agents/        runner, catalog, tool_specs, shopping/ support/ order_actions/ seller/, router/ (LangGraph)
   llm/           provider-neutral LLM client: Gemini, Groq, OpenRouter, fallback and cooldown
 frontend/        React + Vite app (store and assistant)
-scripts/         seed, demo_reset, demo_run, router_eval, chat_smoke, llm_probe, index_knowledge
+scripts/         seed, demo_reset, demo_run, router_eval, chat_smoke, llm_probe, index_knowledge, retrieval_eval
 migrations/      Alembic environment and versions
 tests/           pytest suite (real PostgreSQL)
 docs/            architecture.md, api-contracts.md, development-guide.md, demo-data.md,
                  demo-runbook.md, router-decisions.md, seller-metrics.md, rag-ingestion.md,
-                 rag-indexing.md, return-policy.md
+                 rag-indexing.md, rag-retrieval.md, return-policy.md
 data/raw/        seed data (JSON); scripts/seed_generator/ regenerates part of it
 static/products/ placeholder product images
 .github/         CI workflow (ruff, mypy, pytest)
