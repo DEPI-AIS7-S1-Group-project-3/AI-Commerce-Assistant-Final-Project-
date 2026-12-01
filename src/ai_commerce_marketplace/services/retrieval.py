@@ -1,5 +1,8 @@
 """Find the passages that answer a question: by meaning, by keywords, or both.
 
+Meaning is the default: on the evaluation set it ranked well above the merged result, which
+the weaker keyword side pulled down (docs/rag-retrieval.md).
+
 The index only says *which* passages match. Their text and metadata are read from PostgreSQL,
 so a passage that was deleted or edited since indexing is never quoted from the index.
 
@@ -146,7 +149,7 @@ def search(
     *,
     store_ids: Sequence[int] = (),
     limit: int = 5,
-    mode: SearchMode = SearchMode.HYBRID,
+    mode: SearchMode = SearchMode.SEMANTIC,
 ) -> SearchResult:
     """The best passages for a question, best first."""
     question = question.strip()[:MAX_QUESTION_CHARS]

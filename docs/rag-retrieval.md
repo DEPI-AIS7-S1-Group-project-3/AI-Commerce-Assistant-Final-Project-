@@ -24,9 +24,9 @@ There is no HTTP endpoint: retrieval is called by server code.
 
 | Mode | How it ranks |
 |---|---|
-| `semantic` | closeness in meaning between the question and the passage (Gemini embeddings) |
+| `semantic` (default) | closeness in meaning between the question and the passage (Gemini embeddings) |
 | `keyword` | shared words, rarer words counting more (sparse vectors in Qdrant) |
-| `hybrid` (default) | both lists merged by reciprocal rank fusion: `1 / (60 + position)` summed |
+| `hybrid` | both lists merged by reciprocal rank fusion: `1 / (60 + position)` summed |
 
 Each side offers 20 candidates; at most 10 results are returned.
 
@@ -76,6 +76,23 @@ uv run python -m scripts.retrieval_eval --misses
 It compares `current` (the Support Agent's search), `keyword`, `semantic` and `hybrid` on
 `rag/eval/retrieval_questions.json`: 32 questions with the right section and 6 that no policy
 answers, mostly Egyptian Arabic with a few in English.
+
+Result on 2026-12-01 (`gemini-embedding-2`, 768 dimensions, seeded policies):
+
+| Method | hit@1 | hit@3 | MRR | empty when no answer |
+|---|---|---|---|---|
+| `current` | 31% | 53% | 0.43 | 3/6 |
+| `semantic` | 97% | 100% | 0.98 | 0/6 |
+| `keyword` | 25% | 47% | 0.36 | 4/6 |
+| `hybrid` | 59% | 91% | 0.76 | 0/6 |
+
+So `semantic` is the default. Equal-weight fusion lets the weak keyword side move right answers
+down. What this set does not test is exact text such as model numbers and product codes in store
+documents, where keywords should help; add such questions before choosing `hybrid` or giving the
+keyword side a weight.
+
+For `semantic`, correctly answered questions had a top similarity of at least 0.708 and
+unanswerable ones reached 0.726. The ranges overlap, so `RAG_MIN_SIMILARITY` stays `0`.
 
 Limits of the set: it is small, covers marketplace policies only (no store documents) and was
 written by one person who knew the policy texts. Changing the ranking to fit these questions
