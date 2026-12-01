@@ -4,7 +4,9 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
+
+from ai_commerce_marketplace.services.return_policy import MAX_RETURN_DAYS, WindowRule
 
 
 class Kpis(BaseModel):
@@ -108,3 +110,18 @@ class ProductPatchIn(BaseModel):
     old_price_egp: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=2)
     stock_qty: int | None = Field(default=None, ge=0, le=100_000)
     is_active: bool | None = None
+
+
+class ReturnPolicyIn(BaseModel):
+    """Send null to go back to the platform default."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    return_window_days: StrictInt | None = Field(ge=1, le=MAX_RETURN_DAYS)
+
+
+class ReturnPolicyOut(BaseModel):
+    seller_days: int | None  # what the seller declared
+    platform_minimum_days: int
+    effective_days: int  # what customers actually get
+    rule: WindowRule
