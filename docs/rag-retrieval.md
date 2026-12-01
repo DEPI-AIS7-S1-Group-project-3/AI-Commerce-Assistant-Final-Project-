@@ -1,7 +1,7 @@
 # RAG retrieval
 
-How a question finds the passages that answer it. The Support Agent is **not** connected yet: it
-still uses its own keyword search over the marketplace policies.
+How a question finds the passages that answer it. The Support Agent's `policy_search` tool uses
+it ([agent README](../src/ai_commerce_marketplace/agents/support/README.md)).
 
 ## Use
 
@@ -30,7 +30,7 @@ There is no HTTP endpoint: retrieval is called by server code.
 
 Each side offers 20 candidates; at most 10 results are returned.
 
-Keyword vectors use the same Arabic handling as the Support Agent search (normalization,
+Keyword vectors use the same Arabic handling as the old keyword policy search (normalization,
 stopwords, the article dropped, consonant skeletons, a few price and duration synonyms). They
 match words and skeletons exactly; unlike that search they have no partial or fuzzy matching.
 
@@ -41,6 +41,8 @@ match words and skeletons exactly; unlike that search they have no partial or fu
 - `store_ids` must come from the server (the order or product being discussed), never from the
   customer's text or from the model.
 - The filter is applied in Qdrant and again when the matches are read from PostgreSQL.
+- `per_scope=True` ranks the policies and the store documents separately, up to `limit` each, so
+  one kind cannot push the other out. The Support Agent uses it.
 
 ## What a result contains
 
@@ -65,7 +67,9 @@ The meaning side always finds *something*, also for a question no policy answers
 whether one value separates answerable questions from the others. It does not limit keyword
 matches.
 
-Because of this, an empty result cannot yet be relied on to mean "the policies do not say".
+Because of this, an empty result cannot be relied on to mean "the policies do not say". The
+Support Agent is told that results are only the closest texts and may not answer the question;
+`support_eval` checks that it says so.
 
 ## Evaluation
 
@@ -73,7 +77,8 @@ Because of this, an empty result cannot yet be relied on to mean "the policies d
 uv run python -m scripts.retrieval_eval --misses
 ```
 
-It compares `current` (the Support Agent's search), `keyword`, `semantic` and `hybrid` on
+It compares `current` (the old keyword policy search, now only the fallback), `keyword`,
+`semantic` and `hybrid` on
 `rag/eval/retrieval_questions.json`: 32 questions with the right section and 6 that no policy
 answers, mostly Egyptian Arabic with a few in English.
 
@@ -97,6 +102,9 @@ unanswerable ones reached 0.726. The ranges overlap, so `RAG_MIN_SIMILARITY` sta
 Limits of the set: it is small, covers marketplace policies only (no store documents) and was
 written by one person who knew the policy texts. Changing the ranking to fit these questions
 would make the numbers meaningless; add new questions before tuning.
+
+This measures retrieval only. The answers built on it are checked by
+`uv run python -m scripts.support_eval`.
 
 ## Testing
 

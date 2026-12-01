@@ -1,8 +1,8 @@
 # RAG indexing
 
 How the text in PostgreSQL becomes vectors in Qdrant: embedding model, embeddings and storage.
-Searching it is described in [rag-retrieval.md](rag-retrieval.md). The Support Agent connection
-is **not** built yet: the assistant does not read the index.
+Searching it is described in [rag-retrieval.md](rag-retrieval.md); the Support Agent answers
+policy questions from it.
 
 ## What is indexed
 

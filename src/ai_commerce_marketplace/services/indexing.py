@@ -80,6 +80,8 @@ def platform_entries(session: Session) -> list[Entry]:
                         "language": detect_language(f"{title}\n{content}"),
                         "section_title": title,
                         "section_no": section.no,
+                        "policy_title": policy.title_ar,
+                        "heading": section.title,
                         "content": content,
                     },
                 )

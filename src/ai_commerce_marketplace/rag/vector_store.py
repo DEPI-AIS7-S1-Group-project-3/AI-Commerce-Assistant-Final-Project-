@@ -73,9 +73,14 @@ def visible_to(store_ids: Sequence[int] = ()) -> models.Filter:
     """The marketplace policies, plus the documents of these stores and of no other store."""
     allowed: list[models.Condition] = [models.Filter(must=[_match("scope", SCOPE_PLATFORM)])]
     if store_ids:
-        own = models.FieldCondition(key="store_id", match=models.MatchAny(any=list(store_ids)))
-        allowed.append(models.Filter(must=[_match("scope", SCOPE_STORE), own]))
+        allowed.append(documents_of(store_ids))
     return models.Filter(should=allowed)
+
+
+def documents_of(store_ids: Sequence[int]) -> models.Filter:
+    """Only the documents of these stores. Never call it with no stores."""
+    own = models.FieldCondition(key="store_id", match=models.MatchAny(any=list(store_ids)))
+    return models.Filter(must=[_match("scope", SCOPE_STORE), own])
 
 
 class VectorStore:

@@ -102,7 +102,7 @@ How it stays safe and predictable (details in [docs/router-decisions.md](docs/ro
 - **Role comes from the token.** A visitor gets Shopping and Support, a customer adds Order Actions, a seller gets only the Seller agent, and it reads only that seller's own data.
 - **Rules first, model second.** Plain keyword rules route most messages; the model is asked for a one-word label only when the rules cannot decide.
 - **Nothing changes without a yes.** Order Actions only prepares an action; the server stores it for 10 minutes and the router runs it after the customer presses "yes" (a closed list of yes words). The model never executes a cancellation.
-- **Reply guard.** Internal tool names, ids and codes never reach the customer; a false "I cancelled it" claim is replaced; unsupported numbers are flagged.
+- **Reply guard.** Internal tool names, ids and codes never reach the customer; a false "I cancelled it" claim is replaced; policy sources that were not retrieved are removed; unsupported numbers are flagged.
 - **Provider fallback.** `LLM_PROVIDERS` is an ordered list (for example `gemini,groq,openrouter=vendor/model:free`); a provider that is rate limited rests for 20 seconds. Check your models with `uv run python -m scripts.llm_probe`.
 - **Limits and errors.** 20 messages per minute per user (`429 rate_limited`), `503 assistant_unavailable` when every model fails, and a conversation is reachable only by its owner.
 
@@ -111,6 +111,7 @@ How it stays safe and predictable (details in [docs/router-decisions.md](docs/ro
 | Command | What it checks |
 |---|---|
 | `uv run python -m scripts.router_eval` | the router on labelled messages, with the real model |
+| `uv run python -m scripts.support_eval` | the Support Agent's answers and sources, with the real model (needs Qdrant) |
 | `uv run python -m scripts.chat_smoke` | end to end: cancel with confirmation, visitor limits |
 | `uv run python -m scripts.demo_run --out demo-transcript.md` | the 16 demo questions, with a transcript to read |
 | `uv run python -m scripts.demo_reset` | puts the demo data back to its starting state |
@@ -185,7 +186,7 @@ src/ai_commerce_marketplace/
   agents/        runner, catalog, tool_specs, shopping/ support/ order_actions/ seller/, router/ (LangGraph)
   llm/           provider-neutral LLM client: Gemini, Groq, OpenRouter, fallback and cooldown
 frontend/        React + Vite app (store and assistant)
-scripts/         seed, demo_reset, demo_run, router_eval, chat_smoke, llm_probe, index_knowledge, retrieval_eval
+scripts/         seed, demo_reset, demo_run, router_eval, chat_smoke, llm_probe, index_knowledge, retrieval_eval, support_eval
 migrations/      Alembic environment and versions
 tests/           pytest suite (real PostgreSQL)
 docs/            architecture.md, api-contracts.md, development-guide.md, demo-data.md,

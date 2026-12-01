@@ -164,6 +164,13 @@ def test_a_false_cancel_claim_is_replaced(session, customer_order):
     assert r["needs_confirmation"] is None
 
 
+def test_an_invented_policy_source_is_removed(session):
+    llm = FakeLLM(say("الضمان سنة (سياسة الضمان، بند 9)."))
+    body = chat(make_client(session, llm), "الضمان على الموبايلات كام سنة؟").json()
+    assert body["agent"] == "support"
+    assert body["reply"] == "الضمان سنة."
+
+
 def test_seller_goes_to_the_seller_agent(session):
     user = f.make_user(session, role="seller")
     f.make_seller(session, user_id=user.id)
