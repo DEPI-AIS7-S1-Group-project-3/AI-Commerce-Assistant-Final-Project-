@@ -1,7 +1,7 @@
-.PHONY: help setup test test-db lint format typecheck seed migrate db-reset up down
+.PHONY: help setup test test-db lint format typecheck seed index migrate db-reset up down
 
 help:
-	@echo Targets: setup test test-db lint format typecheck seed migrate db-reset up down
+	@echo Targets: setup test test-db lint format typecheck seed index migrate db-reset up down
 
 setup:
 	uv sync
@@ -27,6 +27,9 @@ typecheck:
 
 seed:
 	uv run python -m scripts.seed_database
+
+index:
+	uv run python -m scripts.index_knowledge
 
 migrate:
 	uv run alembic upgrade head

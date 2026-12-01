@@ -19,6 +19,13 @@ class Settings(BaseSettings):
     rag_chunk_size: int = Field(default=900, ge=100, le=4000)  # characters
     rag_chunk_overlap: int = Field(default=150, ge=0)
 
+    # Vector index (see docs/rag-indexing.md). Off until QDRANT_URL and GEMINI_API_KEY are set.
+    qdrant_url: str | None = None
+    qdrant_api_key: str | None = None
+    qdrant_collection: str = "knowledge"  # prefix; the model and size are added to it
+    embedding_model: str = "gemini-embedding-2"
+    embedding_dimensions: int = Field(default=768, ge=128, le=3072)
+
     # LLM layer. LLM_PROVIDERS is ordered: first = primary, the rest = fallbacks.
     llm_providers: str = "gemini,groq,openrouter"
     llm_timeout_s: float = 30.0
