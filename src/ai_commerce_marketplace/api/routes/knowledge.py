@@ -1,6 +1,15 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, Path, Response, UploadFile
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    Form,
+    Path,
+    Response,
+    UploadFile,
+)
 from sqlalchemy.orm import Session
 
 from ai_commerce_marketplace.api.dependencies import require_role
@@ -8,6 +17,7 @@ from ai_commerce_marketplace.core.enums import PolicyType, Role
 from ai_commerce_marketplace.database.models.user import User
 from ai_commerce_marketplace.database.session import get_session
 from ai_commerce_marketplace.schemas.knowledge import DocumentDetailOut, DocumentOut
+from ai_commerce_marketplace.services import indexing
 from ai_commerce_marketplace.services import knowledge as svc
 from ai_commerce_marketplace.services.seller_analytics import seller_id_for_user
 
@@ -19,6 +29,7 @@ DocumentId = Annotated[int, Path(ge=1, le=2_147_483_647)]
 
 @router.post("", response_model=DocumentDetailOut, status_code=201)
 def upload(
+    background: BackgroundTasks,
     file: Annotated[UploadFile, File(description="PDF, DOCX or TXT")],
     policy_type: Annotated[PolicyType | None, Form()] = None,
     user: User = Depends(seller_only),
@@ -29,6 +40,8 @@ def upload(
     data = file.file.read(svc.max_file_bytes() + 1)
     result = svc.ingest_document(session, store_id, file.filename or "", data, policy_type)
     session.commit()
+    # After the response: embedding calls a remote API and must not delay or fail the upload.
+    background.add_task(indexing.index_document_job, result.id)
     return result
 
 
@@ -49,9 +62,11 @@ def get_document(
 @router.delete("/{document_id}", status_code=204)
 def delete_document(
     document_id: DocumentId,
+    background: BackgroundTasks,
     user: User = Depends(seller_only),
     session: Session = Depends(get_session),
 ):
     svc.delete_document(session, seller_id_for_user(session, user.id), document_id)
     session.commit()
+    background.add_task(indexing.remove_document_job, document_id)
     return Response(status_code=204)
