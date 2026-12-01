@@ -86,6 +86,9 @@ def _compact_order(o: Any, now: datetime) -> dict[str, Any]:
         "days_late": _days_late(o, now),
         "can_cancel": o.can_cancel,
         "cancel_block": o.cancel_block,
+        "return_window_days": o.return_window_days,
+        "return_window_source": o.return_window_source,
+        "return_deadline": o.return_deadline,
         "items": [{"item_id": i.id, "title": i.title, "qty": i.qty} for i in o.items],
     }
 
@@ -219,6 +222,9 @@ def order_eligibility(ctx: ToolContext, order_id: int) -> dict[str, Any]:
             "status": order.status,
             "can_cancel": order.can_cancel,
             "cancel_block": order.cancel_block,
+            "return_window_days": order.return_window_days,
+            "return_window_source": order.return_window_source,
+            "return_deadline": order.return_deadline,
             "items": [
                 {
                     "item_id": i.id,

@@ -14,7 +14,7 @@ the model. customer_id comes from the token via ToolContext; the model cannot pa
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any, Literal
 
 from sqlalchemy.orm import Session
@@ -31,7 +31,6 @@ from ai_commerce_marketplace.core.exceptions import AppError
 from ai_commerce_marketplace.schemas.order import OrderOut
 from ai_commerce_marketplace.services import order_actions as actions_svc
 from ai_commerce_marketplace.services import orders as orders_svc
-from ai_commerce_marketplace.services.order_rules import RETURN_WINDOW_DAYS
 
 MAX_LIMIT = 20
 MAX_REASON_TEXT = 500
@@ -100,17 +99,17 @@ MESSAGES_AR = {
     "already_cancelled": "الطلب ده متلغي بالفعل.",
     "already_returned": "الطلب ده عليه إرجاع بالفعل، فمينفعش يتلغي.",
     "already_delivered": (
-        "الطلب اتسلّم خلاص فمينفعش يتلغي. لو لسه في خلال 14 يوم من الاستلام "
+        "الطلب اتسلّم خلاص فمينفعش يتلغي. لو لسه في خلال مدة الإرجاع{window} "
         "ممكن تطلب إرجاع بدل الإلغاء."
     ),
     "already_shipped": (
         "الطلب اتشحن خلاص، والإلغاء متاح بس قبل الشحن. "
-        "أول ما يوصلك تقدر تطلب إرجاع خلال 14 يوم من الاستلام."
+        "أول ما يوصلك تقدر تطلب إرجاع خلال مدة الإرجاع{window}."
     ),
     "not_delivered": "الإرجاع متاح بس للطلبات اللي اتسلّمت.",
     "not_returnable": "المنتج ده مش قابل للإرجاع.",
     "return_exists": "فيه طلب إرجاع مفتوح بالفعل للمنتج ده.",
-    "window_expired": "مدة الإرجاع (14 يوم من الاستلام) خلصت.",
+    "window_expired": "مدة الإرجاع{window} خلصت.",
     "invalid_qty": "الكمية لازم تكون من 1 لحد الكمية اللي اشتريتها.",
     "order_not_found": "مش لاقي طلب بالرقم ده في حسابك.",
     "order_item_not_found": "المنتج ده مش موجود في الطلب ده.",
@@ -138,8 +137,10 @@ class ToolContext:
     now: datetime | None = None  # only tests/eval set this; production uses the real clock
 
 
-def _ar(code: str) -> str:
-    return MESSAGES_AR.get(code, GENERIC_ERROR_AR)
+def _ar(code: str, window_days: int | None = None) -> str:
+    """The Arabic text of a code. The window length is named only when the order is known."""
+    window = f" ({window_days} يوم من الاستلام)" if window_days else ""
+    return MESSAGES_AR.get(code, GENERIC_ERROR_AR).replace("{window}", window)
 
 
 def _with_ar(result: dict[str, Any]) -> dict[str, Any]:
@@ -222,8 +223,6 @@ def _order_view(order: OrderOut, now: datetime) -> dict[str, Any]:
         for key in UI_ITEM_FLAGS:
             item.pop(key, None)
     if order.delivered_at is not None:
-        deadline = order.delivered_at + timedelta(days=RETURN_WINDOW_DAYS)
-        d["return_deadline"] = deadline.isoformat()
         d["days_since_delivery"] = (now - order.delivered_at).days
     in_transit = order.status in {
         OrderStatus.PENDING,
@@ -298,12 +297,13 @@ def get_order(ctx: ToolContext, order_id: int) -> dict[str, Any]:
 def _cancel_check(ctx: ToolContext, order_id: int) -> dict[str, Any]:
     order_id = _pos_int(order_id, "invalid_order_id", "order_id")
     v = actions_svc.get_cancel_eligibility(ctx.session, ctx.customer_id, order_id, now=ctx.now)
+    order = _load_order(ctx, order_id)
     result: dict[str, Any] = {
         "order_id": order_id,
         "allowed": v.allowed,
         "reason_code": v.code,
-        "message_ar": _ar("cancel_ok" if v.allowed else v.code),
-        "order": _load_order(ctx, order_id),
+        "message_ar": _ar("cancel_ok" if v.allowed else v.code, order["return_window_days"]),
+        "order": order,
     }
     if v.code == "already_delivered":
         result["alternative"] = "return"  # suggest checking return eligibility instead
@@ -337,10 +337,12 @@ def _return_check(
         "max_qty": item["qty"],
         "allowed": v.allowed,
         "reason_code": v.code,
-        "message_ar": _ar("return_ok" if v.allowed else v.code),
+        "message_ar": _ar("return_ok" if v.allowed else v.code, order["return_window_days"]),
         "item": item,
+        "return_window_days": order["return_window_days"],
+        "return_window_source": order["return_window_source"],
         "delivered_at": order["delivered_at"],
-        "return_deadline": order.get("return_deadline"),
+        "return_deadline": order["return_deadline"],
         "days_since_delivery": order.get("days_since_delivery"),
     }
 

@@ -155,7 +155,7 @@ Key design decisions:
 - **Checkout is atomic.** Product rows are locked (`SELECT ... FOR UPDATE`, ordered by id to avoid deadlocks); any failure rolls everything back. A real concurrency test proves two customers racing for the last unit cannot oversell.
 - **Prices and addresses are snapshotted** on the order at purchase time.
 - **One place changes order status.** `services/order_state.py` validates the transition and writes `order_status_history` (the future audit trail).
-- **Eligibility rules are pure functions** (`services/order_rules.py`): cancel only before shipping; return within 14 days of delivery (day 14 accepted, day 15 rejected). The Order Actions agent call these instead of deciding by itself.
+- **Eligibility rules are pure functions** (`services/order_rules.py`): cancel only before shipping; return within at least 14 days of delivery (day 14 accepted, day 15 rejected), longer if the seller offers it (`docs/return-policy.md`). The Order Actions agent call these instead of deciding by itself.
 - **Role is read from the database,** not trusted from the token.
 
 Shipping: 60 EGP per order, free from 5000 EGP. Payment: `cod` is pending, `wallet`/`card` are simulated as paid.
@@ -189,7 +189,8 @@ scripts/         seed, demo_reset, demo_run, router_eval, chat_smoke, llm_probe
 migrations/      Alembic environment and versions
 tests/           pytest suite (real PostgreSQL)
 docs/            architecture.md, api-contracts.md, development-guide.md, demo-data.md,
-                 demo-runbook.md, router-decisions.md, seller-metrics.md, rag-ingestion.md
+                 demo-runbook.md, router-decisions.md, seller-metrics.md, rag-ingestion.md,
+                 return-policy.md
 data/raw/        seed data (JSON); scripts/seed_generator/ regenerates part of it
 static/products/ placeholder product images
 .github/         CI workflow (ruff, mypy, pytest)

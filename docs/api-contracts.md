@@ -81,7 +81,7 @@ Checkout failures: `cart_empty` (400), `address_not_found` (404), `checkout_unav
 | `already_shipped`, `already_delivered`, `already_cancelled`, `already_returned` | cancel rejected |
 | `not_delivered`, `not_returnable`, `return_exists`, `window_expired` | return rejected |
 
-Return window: 14 days from delivery (day 14 accepted, day 15 rejected). Return reasons: `defective, not_as_described, changed_mind, wrong_item, damaged_in_shipping, other`.
+Return window: at least 14 days from delivery (day 14 accepted, day 15 rejected); a seller may extend it, see [Return window](#return-window). Return reasons: `defective, not_as_described, changed_mind, wrong_item, damaged_in_shipping, other`.
 
 ## Reviews
 
@@ -118,6 +118,12 @@ Unknown slug: `policy_not_found` (404).
 | DELETE | `/seller/documents/{id}` | | 204 |
 
 The store comes from the token. Error codes and limits: [rag-ingestion.md](rag-ingestion.md).
+
+## Return window
+
+Orders include `return_window_days`, `return_window_source` and `return_deadline` (null until
+delivered). A seller reads and sets their window with `GET` / `PUT /seller/return-policy`
+(`{"return_window_days": 30}`, `null` resets). Rules: [return-policy.md](return-policy.md).
 
 ## Health
 

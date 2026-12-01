@@ -383,7 +383,7 @@ const dict = {
   "blk.not_delivered": { ar: "يمكن طلب الإرجاع بعد التوصيل.", en: "Returns open after delivery." },
   "blk.not_returnable": { ar: "هذا المنتج غير قابل للإرجاع.", en: "This item cannot be returned." },
   "blk.return_exists": { ar: "يوجد طلب إرجاع مفتوح لهذا المنتج.", en: "A return is already open for this item." },
-  "blk.window_expired": { ar: "انتهت مهلة الإرجاع (14 يومًا).", en: "The 14-day return window has passed." },
+  "blk.window_expired": { ar: "انتهت مهلة الإرجاع.", en: "The return window has passed." },
   "blk.already_shipped": { ar: "تم شحن الطلب، لا يمكن إلغاؤه.", en: "It has shipped and can't be cancelled." },
   "blk.already_delivered": { ar: "تم توصيل الطلب، لا يمكن إلغاؤه.", en: "It was delivered and can't be cancelled." },
   "blk.already_cancelled": { ar: "هذه الشحنة ملغاة.", en: "This package is cancelled." },

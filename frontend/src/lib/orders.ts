@@ -36,5 +36,3 @@ export function groupPurchases(orders: Order[]): Order[][] {
   orders.forEach((o) => map.set(o.checkout_group_id, [...(map.get(o.checkout_group_id) ?? []), o]));
   return [...map.values()].map((g) => g.sort((a, b) => a.id - b.id));
 }
-
-export const RETURN_WINDOW_DAYS = 14;
