@@ -198,6 +198,7 @@ def build_graph(session: Session, llm: LLMClient, user: User | None, now: dateti
             tool_names,
             state.get("action_done", False),
             frozenset({now.day, now.month, now.year}),  # today's date is not an invented number
+            check_citations=state.get("agent") == "support",
         )
         trace = {
             **state["trace"],
@@ -206,6 +207,7 @@ def build_graph(session: Session, llm: LLMClient, user: User | None, now: dateti
                 "false_action_claim": report.false_action_claim,
                 "unsupported_numbers": report.unsupported_numbers,
                 "internal_terms": report.internal_terms,
+                "removed_citations": report.removed_citations,
                 "jailbreak_pattern": guards.looks_like_jailbreak(state["message"]),
             },
         }
