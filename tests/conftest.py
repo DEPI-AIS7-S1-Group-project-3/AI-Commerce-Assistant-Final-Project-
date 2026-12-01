@@ -7,6 +7,7 @@ TEST_DATABASE_URL = os.environ.get(
     "postgresql+psycopg://app:app_dev_password@localhost:5432/ai_commerce_test",
 )
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+os.environ["QDRANT_URL"] = ""  # a developer's .env must not make the tests call real services
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402
