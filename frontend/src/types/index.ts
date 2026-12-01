@@ -149,6 +149,9 @@ export interface Order {
   created_at: string;
   can_cancel: boolean; // computed by the backend
   cancel_block: string | null; // why not: already_shipped, ...
+  return_window_days: number; // platform minimum, or longer if the seller offers it
+  return_window_source: "platform" | "seller";
+  return_deadline: string | null; // null until delivered
   items: OrderItem[];
 }
 export interface TimelineEntry {
