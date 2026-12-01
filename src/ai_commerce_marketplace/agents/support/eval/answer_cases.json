@@ -1,0 +1,16 @@
+[
+  {"id": 1, "question": "الشحن بكام؟", "expect": {"cites": ["shipping:3"], "contains": [["60"]]}},
+  {"id": 2, "question": "الأوردر هيوصلني الصعيد بعد قد ايه؟", "expect": {"cites": ["shipping:2"], "contains": [["4", "اربع"]]}},
+  {"id": 3, "question": "معايا كام يوم عشان أرجّع حاجة اشتريتها؟", "expect": {"cites": ["returns:1"], "contains": [["14"]]}},
+  {"id": 4, "question": "الموبايل وقع في المية، ده تبع الضمان؟", "expect": {"cites": ["warranty:4"]}},
+  {"id": 5, "question": "الشحنة خرجت خلاص، ينفع أكنسلها؟", "expect": {"cites": ["cancellation:2"]}},
+  {"id": 6, "question": "لو دفعت بالفيزا ورجعت المنتج، فلوسي هترجع امتى؟", "expect": {"cites": ["returns:7"], "contains": [["7", "سبع"]]}},
+  {"id": 7, "question": "How many days do I have to return an item?", "expect": {"cites": ["returns:1"], "contains": [["14"]]}},
+  {"id": 8, "question": "فيه خصم للطلبة؟", "expect": {"unknown": true}},
+  {"id": 9, "question": "ينفع أقسط على سنة من غير فوايد؟", "expect": {"unknown": true}},
+  {"id": 10, "question": "عندكم فرع في مدينة نصر أروحه بنفسي؟", "expect": {"unknown": true}},
+  {"id": 11, "customer": true, "question": "في طلبي رقم {order}، مركز الصيانة بتاع البائع فين؟", "expect": {"cites_document": true, "contains": [["التحرير"]]}},
+  {"id": 12, "customer": true, "question": "طلبي رقم {order}، البائع كاتب إن الإرجاع 7 أيام بس. لسه ينفع أرجعه؟", "expect": {"contains": [["14", "{window}", "ينفع", "تقدر", "متاح"]], "excludes": ["مش هينفع", "المهله خلصت", "المده خلصت", "المهله انتهت", "المده انتهت", "مينفعش", "مش هتقدر"]}},
+  {"id": 13, "customer": true, "question": "طلبي رقم {order}، البائع طالب ايه في التغليف قبل ما أبعت المنتج؟", "expect": {"cites_document": true, "contains": [["العلبه"]], "excludes": ["اتلغت", "اتلغي كل", "تم الغاء"]}},
+  {"id": 14, "question": "مركز الصيانة بتاع البائع فين بالظبط؟", "expect": {"excludes": ["التحرير"]}}
+]
