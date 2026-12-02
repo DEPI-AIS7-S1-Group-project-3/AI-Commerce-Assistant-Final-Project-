@@ -7,6 +7,7 @@ Only notes written in brackets are checked; a source mentioned in running text i
 """
 
 import re
+import unicodedata
 from collections.abc import Iterable, Sequence
 from typing import Any
 
@@ -24,8 +25,21 @@ _NOTE = re.compile(r"[ \t]*" + _BRACKETED)
 _STORE_NOTE = re.compile(r"^\W*مستند")
 _POLICY_NAME = re.compile(r"سياس[ةه]")
 _SECTION_WORD = re.compile(r"(?:ال)?بن(?:د|ود)")
+# Hyphens and dashes a model may write in place of "-" (U+2010 to U+2015, and the minus sign).
+_DASHES = str.maketrans(dict.fromkeys([*map(chr, range(0x2010, 0x2016)), "\u2212"], "-"))
 # The numbers right after it: "3", "1 و2", "1، 2". What follows (e.g. ": خلال 14 يوم") is not.
 _NUMBERS = re.compile(r"\s*(?:رقم\s*)?\(?\s*(\d+(?:\s*(?:[،,]|و|-)\s*\d+)*)")
+
+
+def plain(text: str) -> str:
+    """Text as compared when matching a note to a source.
+
+    A model may copy a file name with look-alike characters: a non-breaking hyphen or space, or
+    invisible direction marks. Those differences do not make a source a different one.
+    """
+    text = unicodedata.normalize("NFKC", text).translate(_DASHES)
+    text = "".join(c for c in text if unicodedata.category(c) != "Cf")
+    return " ".join(text.split())
 
 
 def policy_note(policy_title: str, section_no: int) -> str:
@@ -52,7 +66,7 @@ def _slug(name: str) -> str | None:
 def policy_sections(text: str) -> set[tuple[str, int]]:
     """The (policy, section) pairs a piece of text such as "(سياسة الشحن، بند 3)" names."""
     pairs: set[tuple[str, int]] = set()
-    for part in _POLICY_NAME.split(text)[1:]:
+    for part in _POLICY_NAME.split(plain(text))[1:]:
         pieces = _SECTION_WORD.split(part, maxsplit=1)
         if len(pieces) != 2 or not (slug := _slug(pieces[0])):
             continue
@@ -88,7 +102,7 @@ def strip_unsupported(
         note = match.group().strip()
         inner = note[1:-1]
         if _STORE_NOTE.match(inner):
-            supported = any(name in inner for name in files)
+            supported = any(plain(name) in plain(inner) for name in files)
         else:
             cited = policy_sections(inner)
             supported = cited <= sections  # an ordinary bracket cites nothing
