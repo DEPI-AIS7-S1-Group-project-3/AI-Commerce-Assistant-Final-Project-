@@ -60,14 +60,19 @@ def shown_summary(products: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _with_shown_note(row: ChatMessage) -> str:
-    """Assistant text plus, for the model only, the ids of the products that card row showed.
-
-    Without it the model cannot tell which ids "the cheaper two" were and starts guessing them.
-    """
+    """Assistant text plus, for the model only, the ids of the products that card row showed."""
     content = str(row.content)
     if row.role != "assistant" or not row.tool_trace:
         return content
     shown = row.tool_trace[0].get("shown") if isinstance(row.tool_trace[0], dict) else None
+    return with_shown_note(content, shown or [])
+
+
+def with_shown_note(content: str, shown: list[dict[str, Any]]) -> str:
+    """The text plus a note naming the ids of the product cards shown with it.
+
+    Without it the model cannot tell which ids "the cheaper two" were and starts guessing them.
+    """
     if not shown:
         return content
     items = "; ".join(

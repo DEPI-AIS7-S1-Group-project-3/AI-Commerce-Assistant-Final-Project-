@@ -1,6 +1,12 @@
 """The assistant graph: one chat message in, one reply out.
 
-    prepare -> confirm -> (reply ready?) -> route -> agent -> guard -> persist
+    prepare -> confirm -> (reply ready?) -> plan -> dispatch -> task (one or more) -> aggregate
+            -> guard -> persist
+
+``plan`` splits a compound message into tasks (``planner.py``). ``dispatch`` starts every task
+whose dependencies are done, all at once; each ``task`` answers with one agent and hands control
+back to ``dispatch``, which starts the next ones or moves on to ``aggregate``. A message for one
+agent is a plan of one task, so it takes the same path. Details in ``execution.py``.
 
 LangGraph is used for the control flow only. Every LLM call goes through our own ``llm``
 client, so provider switching and fallback keep working. Identity is built here from the
@@ -9,20 +15,28 @@ authenticated user and passed to the agents as a ``ToolContext``; the model neve
 ``handle_chat`` is the only function the API calls.
 """
 
+import operator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, TypedDict
+from typing import Annotated, Any, TypedDict
 
 from langgraph.graph import END, StateGraph
+from langgraph.types import Send
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ai_commerce_marketplace.agents import runner
 from ai_commerce_marketplace.agents.catalog import AGENTS
 from ai_commerce_marketplace.agents.order_actions import tools as oa_tools
-from ai_commerce_marketplace.agents.router import cards, guards, store
+from ai_commerce_marketplace.agents.router import cards, guards, planner, store
 from ai_commerce_marketplace.agents.router.classify import classify
 from ai_commerce_marketplace.agents.router.confirm import is_yes
+from ai_commerce_marketplace.agents.router.execution import (
+    CARD_TOOLS,
+    TaskResult,
+    TaskRunner,
+    compose,
+    merge_traces,
+)
 from ai_commerce_marketplace.agents.router.rules import Agent, Role, route
 from ai_commerce_marketplace.agents.seller import tools as seller_tools
 from ai_commerce_marketplace.agents.shopping import tools as shopping_tools
@@ -33,7 +47,6 @@ from ai_commerce_marketplace.database.models.seller import Seller
 from ai_commerce_marketplace.database.models.user import User
 from ai_commerce_marketplace.llm import LLMClient, Message
 
-CARD_TOOLS = {"search_products", "products_compare", "product_get"}
 REJECTED = "Message must be 1 to 2000 characters"
 
 
@@ -65,6 +78,20 @@ class State(TypedDict, total=False):
     trace: dict[str, Any]
     tool_results: list[tuple[str, dict[str, Any]]]
     action_done: bool
+    tasks: list[planner.Task]
+    # Finished tasks by id. Tasks that run together each add their own entry.
+    done: Annotated[dict[str, TaskResult], operator.or_]
+    reports: list[guards.GuardReport]
+
+
+class TaskInput(TypedDict):
+    """What one ``task`` node is given. It runs in a branch, so it does not see the State."""
+
+    task: planner.Task
+    message: str
+    history: list[Message]
+    before: list[TaskResult]
+    compound: bool
 
 
 def role_of(user: User | None) -> Role:
@@ -128,78 +155,123 @@ def build_graph(session: Session, llm: LLMClient, user: User | None, now: dateti
         }
 
     def after_confirm(state: State) -> str:
-        return "guard" if state.get("reply") else "route"
+        return "guard" if state.get("reply") else "plan"
 
-    def pick(state: State) -> State:
-        conv = state["conv"]
-        role = state["role"]
-        last: Agent | None = conv.last_agent  # type: ignore[assignment]
-        decision = route(state["message"], role, last)
+    def plan(state: State) -> State:
+        message, role = state["message"], state["role"]
         trace = dict(state["trace"])
+        compound = planner.plan(message, role)
+        if compound is not None:
+            trace["route"] = {"agent": compound.tasks[0].agent, "by": "planner"}
+            trace["plan"] = compound.as_trace()
+            return {
+                "tasks": list(compound.tasks),
+                "agent": compound.tasks[-1].agent,
+                "trace": trace,
+            }
+        conv = state["conv"]
+        last: Agent | None = conv.last_agent  # type: ignore[assignment]
+        decision = route(message, role, last)
         if decision is not None:
             trace["route"] = {
                 "agent": decision.agent,
                 "by": decision.reason,
                 "detail": decision.detail,
             }
-            return {"agent": decision.agent, "trace": trace}
-        agent, resp = classify(llm, state["message"], role, last)
-        chosen: Agent = agent or ("shopping" if role != "seller" else "seller")
-        trace["route"] = {
-            "agent": chosen,
-            "by": "llm" if agent else "default",
-            "provider": resp.provider,
-        }
-        return {"agent": chosen, "trace": trace}
+            chosen: Agent = decision.agent
+        else:
+            agent, resp = classify(llm, message, role, last)
+            chosen = agent or ("shopping" if role != "seller" else "seller")
+            trace["route"] = {
+                "agent": chosen,
+                "by": "llm" if agent else "default",
+                "provider": resp.provider,
+            }
+        return {"tasks": [planner.Task("t1", chosen, message)], "agent": chosen, "trace": trace}
 
-    def run(state: State) -> State:
-        agent = state["agent"]
-        ctx = _context(session, user, agent)
-        result = runner.run_agent(
-            llm, AGENTS[agent], ctx, state["message"], state["history"], today=now.date()
+    runner_ = TaskRunner(
+        llm=llm, now=now, tool_names=tool_names, make_context=lambda a: _context(session, user, a)
+    )
+
+    def dispatch(state: State) -> State:
+        return {}
+
+    def fan_out(state: State) -> list[Send] | str:
+        """Start every task that has not run and whose dependencies are done."""
+        done = state.get("done", {})
+        tasks = state["tasks"]
+        ready = [t for t in tasks if t.id not in done and all(d in done for d in t.after)]
+        if not ready:
+            return "aggregate"
+        return [
+            Send(
+                "task",
+                TaskInput(
+                    task=t,
+                    message=state["message"],
+                    history=state["history"],
+                    before=[done[d] for d in t.after],
+                    compound=len(tasks) > 1,
+                ),
+            )
+            for t in ready
+        ]
+
+    def task(state: TaskInput) -> State:
+        result = runner_.run(
+            state["task"],
+            state["message"],
+            state["history"],
+            state["before"],
+            state["compound"],
         )
-        products: list[dict[str, Any]] = []
-        needs: dict[str, str] | None = None
-        reply = result.reply
-        for name, res in result.tool_results:
-            if name in CARD_TOOLS and res.get("ok"):
-                products = list(res.get("products") or res.get("items") or products)
-            if res.get("needs_confirmation") and res.get("pending_action"):
-                store.set_pending(state["conv"], res["pending_action"], now)
-                question = str(res.get("confirm_question_ar") or "")
-                needs = {"question": question}
-                reply = question or reply  # a fixed question, not the model's wording
-        trace = {
-            **state["trace"],
-            "tools": [
-                {"tool": t.tool, "args": t.arguments, "ok": t.ok, "error": t.error, "ms": t.ms}
-                for t in result.trace
-            ],
-            "rounds": result.rounds,
-            "finish": result.finish,
-            "provider": result.provider,
-            "model": result.model,
-            "failed_providers": list(result.failed_providers),
-            "tokens": {"in": result.usage.input_tokens, "out": result.usage.output_tokens},
-        }
-        return {
-            "reply": reply,
-            "products": products,
-            "needs_confirmation": needs,
-            "tool_results": list(result.tool_results),
+        return {"done": {state["task"].id: result}}
+
+    def aggregate(state: State) -> State:
+        tasks = state["tasks"]
+        results = [state["done"][t.id] for t in tasks]
+        answered = [r for r in results if r.error is None]
+        if not answered:
+            raise results[0].error  # type: ignore[misc]  # all failed: the API answers 503
+        pending = next((r for r in answered if r.pending), None)
+        if pending is not None:
+            store.set_pending(state["conv"], pending.pending or {}, now)
+        trace = {**state["trace"], **merge_traces(results)}
+        confirm_ = next((r.question for r in answered if r.question), None)
+        update: State = {
+            "reply": compose(results),
+            "products": next((r.products for r in answered if r.products), []),
+            "needs_confirmation": {"question": confirm_} if confirm_ else None,
+            "tool_results": [x for r in answered for x in r.tool_results],
+            "reports": [r.report for r in answered if r.report],
             "trace": trace,
         }
+        if pending is not None:
+            update["agent"] = "order_actions"
+        return update
 
     def guard(state: State) -> State:
-        reply, report = guards.check_reply(
-            state["reply"] or "",
-            state.get("tool_results", []),
-            state["message"],
-            tool_names,
-            state.get("action_done", False),
-            frozenset({now.day, now.month, now.year}),  # today's date is not an invented number
-            check_citations=state.get("agent") == "support",
-        )
+        parts = state.get("reports") or []
+        if len(state.get("tasks", [])) > 1:
+            # Every part was checked on its own; here the reports are only added up.
+            reply = state["reply"] or ""
+            report = guards.GuardReport(
+                leaked=any(r.leaked for r in parts),
+                false_action_claim=any(r.false_action_claim for r in parts),
+                unsupported_numbers=sorted({n for r in parts for n in r.unsupported_numbers}),
+                internal_terms=sorted({t for r in parts for t in r.internal_terms}),
+                removed_citations=[c for r in parts for c in r.removed_citations],
+            )
+        else:
+            reply, report = guards.check_reply(
+                state["reply"] or "",
+                state.get("tool_results", []),
+                state["message"],
+                tool_names,
+                state.get("action_done", False),
+                frozenset({now.day, now.month, now.year}),  # today's date is not an invented number
+                check_citations=state.get("agent") == "support",
+            )
         trace = {
             **state["trace"],
             "guard": {
@@ -216,7 +288,7 @@ def build_graph(session: Session, llm: LLMClient, user: User | None, now: dateti
         update["products"] = cards.pick_cards(
             reply, state.get("tool_results", []), CARD_TOOLS, state.get("products") or []
         )
-        if report.changed:
+        if report.changed and len(state.get("tasks", [])) <= 1:
             update["products"] = []
             update["needs_confirmation"] = None
             store.clear_pending(state["conv"])
@@ -237,15 +309,19 @@ def build_graph(session: Session, llm: LLMClient, user: User | None, now: dateti
     g = StateGraph(State)
     g.add_node("prepare", prepare)
     g.add_node("confirm", confirm)
-    g.add_node("route", pick)
-    g.add_node("agent", run)
+    g.add_node("plan", plan)
+    g.add_node("dispatch", dispatch)
+    g.add_node("task", task, input_schema=TaskInput)
+    g.add_node("aggregate", aggregate)
     g.add_node("guard", guard)
     g.add_node("persist", persist)
     g.set_entry_point("prepare")
     g.add_edge("prepare", "confirm")
-    g.add_conditional_edges("confirm", after_confirm, {"guard": "guard", "route": "route"})
-    g.add_edge("route", "agent")
-    g.add_edge("agent", "guard")
+    g.add_conditional_edges("confirm", after_confirm, {"guard": "guard", "plan": "plan"})
+    g.add_edge("plan", "dispatch")
+    g.add_conditional_edges("dispatch", fan_out, ["task", "aggregate"])
+    g.add_edge("task", "dispatch")
+    g.add_edge("aggregate", "guard")
     g.add_edge("guard", "persist")
     g.add_edge("persist", END)
     return g.compile()
