@@ -78,6 +78,30 @@ def test_a_retrieved_store_document_stays(name):
     assert strip_unsupported(reply, results(files=[name])) == (reply, [])
 
 
+@pytest.mark.parametrize(
+    "written",
+    [
+        "eval-seller\u2011guide.txt",  # non-breaking hyphen, as the real model wrote it
+        "eval\u2013seller\u2010guide.txt",
+        "eval-seller-\u200fguide.txt",  # an invisible direction mark
+    ],
+)
+def test_look_alike_characters_still_match_the_file(written):
+    reply = f"في العلبة (مستند متجر المحل: {written})"
+    assert strip_unsupported(reply, results(files=["eval-seller-guide.txt"])) == (reply, [])
+
+
+def test_a_non_breaking_space_in_a_file_name_still_matches():
+    reply = "تمام (مستند متجر المحل: service\u202fguide.pdf)"
+    assert strip_unsupported(reply, results(files=["service guide.pdf"])) == (reply, [])
+
+
+def test_another_file_is_still_removed():
+    reply = "تمام (مستند متجر المحل: other\u2011guide.txt)"
+    cleaned, removed = strip_unsupported(reply, results(files=["eval-seller-guide.txt"]))
+    assert cleaned == "تمام" and removed
+
+
 def test_ordinary_brackets_are_left_alone():
     reply = "السماعات (earbuds) مش بترجع (إلا لو فيها عيب)، والرسوم (60 جنيه)."
     assert strip_unsupported(reply, []) == (reply, [])

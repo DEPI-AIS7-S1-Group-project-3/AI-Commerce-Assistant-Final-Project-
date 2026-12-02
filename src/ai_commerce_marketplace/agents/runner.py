@@ -11,8 +11,10 @@ Safety rails:
 - at most ``max_rounds`` LLM calls per message (a free-tier quota matters, and so do loops);
 - a tool call the model got wrong (unknown tool, forbidden or bad arguments) is returned to the
   model once so it can correct itself; a second one ends the run;
-- an empty answer, too many rounds or a second bad call end with a short Arabic apology, never
-  with made-up content.
+- an empty answer is asked for once more (some free models end a turn with nothing after
+  their tool results);
+- a second empty answer, too many rounds or a second bad call end with a short Arabic apology,
+  never with made-up content.
 
 LLM errors (``AllProvidersFailed`` and friends) are not caught here: the router turns them into
 a 503.
@@ -99,6 +101,7 @@ def run_agent(
     failed: list[str] = []
     tokens_in = tokens_out = 0
     bad_calls = 0
+    retried_empty = False
     last: LLMResponse | None = None
 
     def finish(reply: str, how: Finish, rounds: int) -> AgentResult:
@@ -126,7 +129,10 @@ def run_agent(
         if not last.tool_calls:
             text = last.text.strip()
             if not text:
-                return finish(APOLOGY, "empty", rounds)
+                if retried_empty:
+                    return finish(APOLOGY, "empty", rounds)
+                retried_empty = True
+                continue
             messages.append(Message("assistant", text))
             return finish(text, "answered", rounds)
 

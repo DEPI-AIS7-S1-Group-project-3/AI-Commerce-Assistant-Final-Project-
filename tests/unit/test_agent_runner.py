@@ -190,9 +190,16 @@ def test_the_model_cannot_use_another_agents_tool():
     assert r.trace[0].error == "unknown_tool" and ("cancel_order",) not in ctx.calls
 
 
-def test_empty_answer_is_replaced_by_an_apology():
-    r = run(FakeLLM(say("   ")))
+def test_two_empty_answers_are_replaced_by_an_apology():
+    r = run(FakeLLM(say("   "), say("")))
     assert (r.finish, r.reply) == ("empty", APOLOGY)
+
+
+def test_an_empty_answer_is_asked_for_once_more():
+    llm = FakeLLM(say(""), say("الجواب"))
+    r = run(llm)
+    assert (r.finish, r.reply, len(llm.sent)) == ("answered", "الجواب", 2)
+    assert [m.role for m in r.new_messages] == ["assistant"]
 
 
 def test_llm_errors_reach_the_caller():
