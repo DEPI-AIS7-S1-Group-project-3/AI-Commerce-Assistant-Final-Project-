@@ -144,6 +144,13 @@ before one answered, tokens. The same data is stored in `messages.tool_trace`.
 - A per-user limit (for example 20 messages per minute) so one client cannot use the quota.
 - On `AllProvidersFailed` return `503`, never a made-up answer.
 
+## D11. Compound messages
+
+A message that asks for several things is planned into tasks, run together or in order, and
+answered once. The planner is rules, the aggregator has no LLM call, a confirmation question is
+always last, and each part passes the guard on its own. Design, limits and checks are in
+[orchestration.md](orchestration.md).
+
 ## Build order
 
 1. Tool schemas from type hints (`agents/common.py`) + the weak-hints test.
