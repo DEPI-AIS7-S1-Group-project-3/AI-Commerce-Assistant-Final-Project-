@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 
 from ai_commerce_marketplace.agents.catalog import AGENTS
 from ai_commerce_marketplace.agents.order_actions import tools as oa_tools
-from ai_commerce_marketplace.agents.router import cards, guards, planner, store
+from ai_commerce_marketplace.agents.router import cards, guards, planner, planner_llm, store
 from ai_commerce_marketplace.agents.router.classify import classify
 from ai_commerce_marketplace.agents.router.confirm import is_yes
 from ai_commerce_marketplace.agents.router.execution import (
@@ -41,6 +41,7 @@ from ai_commerce_marketplace.agents.router.rules import Agent, Role, route
 from ai_commerce_marketplace.agents.seller import tools as seller_tools
 from ai_commerce_marketplace.agents.shopping import tools as shopping_tools
 from ai_commerce_marketplace.agents.support import tools as support_tools
+from ai_commerce_marketplace.core.config import settings
 from ai_commerce_marketplace.core.exceptions import AppError
 from ai_commerce_marketplace.database.models.conversation import Conversation
 from ai_commerce_marketplace.database.models.seller import Seller
@@ -115,7 +116,13 @@ def _context(session: Session, user: User | None, agent: Agent) -> Any:
     return shopping_tools.ToolContext(session=session, customer_id=customer_id)
 
 
-def build_graph(session: Session, llm: LLMClient, user: User | None, now: datetime):
+def build_graph(
+    session: Session,
+    llm: LLMClient,
+    user: User | None,
+    now: datetime,
+    planner_mode: str = "hybrid",
+):
     tool_names = {n for spec in AGENTS.values() for n in spec.registry}
 
     def prepare(state: State) -> State:
@@ -160,18 +167,25 @@ def build_graph(session: Session, llm: LLMClient, user: User | None, now: dateti
     def plan(state: State) -> State:
         message, role = state["message"], state["role"]
         trace = dict(state["trace"])
-        compound = planner.plan(message, role)
-        if compound is not None:
-            trace["route"] = {"agent": compound.tasks[0].agent, "by": "planner"}
-            trace["plan"] = compound.as_trace()
-            return {
-                "tasks": list(compound.tasks),
-                "agent": compound.tasks[-1].agent,
-                "trace": trace,
-            }
         conv = state["conv"]
         last: Agent | None = conv.last_agent  # type: ignore[assignment]
         decision = route(message, role, last)
+
+        planned = planner_llm.make_plan(
+            llm, message, role, last, planner_mode, decision.agent if decision else None
+        )
+        if planned.plan is not None:
+            tasks = planned.plan.tasks
+            trace["route"] = {"agent": tasks[0].agent, "by": planned.by}
+            if planned.provider:
+                trace["route"]["provider"] = planned.provider
+            trace["plan"] = planned.plan.as_trace()
+            return {"tasks": list(tasks), "agent": tasks[-1].agent, "trace": trace}
+
+        # 3. One agent, as before. The model was already asked, so a plan that failed its checks
+        #    (or a model that is down) is not followed by a second call for the same question:
+        #    the default agent answers.
+        asked = planned.asked
         if decision is not None:
             trace["route"] = {
                 "agent": decision.agent,
@@ -179,13 +193,16 @@ def build_graph(session: Session, llm: LLMClient, user: User | None, now: dateti
                 "detail": decision.detail,
             }
             chosen: Agent = decision.agent
+        elif asked:
+            chosen = "shopping" if role != "seller" else "seller"
+            trace["route"] = {"agent": chosen, "by": "default"}
         else:
-            agent, resp = classify(llm, message, role, last)
+            agent, resp2 = classify(llm, message, role, last)
             chosen = agent or ("shopping" if role != "seller" else "seller")
             trace["route"] = {
                 "agent": chosen,
                 "by": "llm" if agent else "default",
-                "provider": resp.provider,
+                "provider": resp2.provider,
             }
         return {"tasks": [planner.Task("t1", chosen, message)], "agent": chosen, "trace": trace}
 
@@ -334,6 +351,7 @@ def handle_chat(
     message: str,
     conversation_id: str | None = None,
     now: datetime | None = None,
+    planner_mode: str | None = None,
 ) -> ChatResult:
     """Answer one chat message. LLM failures propagate; the API turns them into a 503."""
     text = guards.clean_message(message)
@@ -342,7 +360,7 @@ def handle_chat(
     now = now or datetime.now(UTC)
     role = role_of(user)
     conv = store.open_conversation(session, conversation_id, user.id if user else None, role)
-    graph = build_graph(session, llm, user, now)
+    graph = build_graph(session, llm, user, now, planner_mode or settings.planner_mode)
     out = graph.invoke({"message": text, "conv": conv, "role": role, "trace": {}})
     return ChatResult(
         conversation_id=str(conv.id),

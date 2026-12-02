@@ -202,3 +202,81 @@ def test_only_the_first_part_keeps_its_greeting(session):
 )
 def test_without_greeting(text, kept):
     assert without_greeting(text) == kept
+
+
+# --- the model planner ---------------------------------------------------------------------
+
+UNKNOWN = "ايه الفرق بين الموبايلين دول وايه ضمانهم"  # wording the keyword rules do not split
+PLAN = (
+    '{"tasks":[{"agent":"shopping","text":"ايه الفرق بين الموبايلين دول","after":[]},'
+    '{"agent":"support","text":"وايه ضمانهم","after":[1]}]}'
+)
+
+
+def test_the_model_splits_what_the_rules_cannot(session, customer_order):
+    user = customer_order[0]
+    llm = AgentLLM(
+        {"planner": [say(PLAN)], "shopping": [say("الفرق في الكاميرا.")], "support": [say("سنة.")]}
+    )
+    out = handle_chat(session, llm, user, UNKNOWN, planner_mode="hybrid")
+    assert out.reply == "الفرق في الكاميرا.\n\nسنة."
+    assert out.trace["route"]["by"] == "llm_planner"
+    assert out.trace["plan"][1]["after"] == ["t1"]
+    assert llm.order[0] == "planner" and llm.order.count("planner") == 1
+
+
+def test_the_model_is_not_asked_when_the_rules_split_it(session):
+    llm = AgentLLM({"planner": [], "shopping": [say("أ")], "support": [say("ب")]})
+    out = handle_chat(session, llm, None, BOTH, planner_mode="hybrid")
+    assert out.trace["route"]["by"] == "planner" and "planner" not in llm.order
+
+
+def test_rules_mode_never_asks_the_model(session, customer_order):
+    user = customer_order[0]
+    llm = AgentLLM({"planner": [], "support": [say("أ")]})
+    out = handle_chat(session, llm, user, UNKNOWN, planner_mode="rules")
+    assert "planner" not in llm.order and "plan" not in out.trace
+
+
+def test_a_plan_that_fails_its_checks_is_ignored(session, customer_order):
+    user = customer_order[0]
+    invented = PLAN.replace("وايه ضمانهم", "وايه ضمان طلب 77777")
+    llm = AgentLLM({"planner": [say(invented)], "support": [say("أ")]})
+    out = handle_chat(session, llm, user, UNKNOWN, planner_mode="hybrid")
+    assert out.reply == "أ" and "plan" not in out.trace  # answered by one agent, as before
+    assert llm.order.count("planner") == 1  # and no second call to classify
+
+
+def test_a_model_that_is_down_does_not_stop_the_rules(session, customer_order):
+    user = customer_order[0]
+    llm = AgentLLM({"planner": [ProviderUnavailable("down")], "support": [say("أ")]})
+    out = handle_chat(session, llm, user, UNKNOWN, planner_mode="hybrid")
+    assert out.reply == "أ"
+
+
+def test_llm_mode_asks_for_every_message_and_trusts_a_single_task(session):
+    one = '{"tasks":[{"agent":"support","text":"الشحن بكام للصعيد","after":[]}]}'
+    llm = AgentLLM({"planner": [say(one)], "support": [say("4 أيام.")]})
+    out = handle_chat(session, llm, None, "الشحن بكام للصعيد", planner_mode="llm")
+    assert out.agent == "support" and out.trace["route"]["by"] == "llm_planner"
+
+
+def test_a_rules_decision_is_kept_when_the_model_proposes_one_task(session, customer_order):
+    # UNKNOWN is suspect and the rules send it to support; a one-task plan for another agent
+    # does not override that, only a real split does.
+    user = customer_order[0]
+    one = '{"tasks":[{"agent":"shopping","text":"ايه الفرق بين الموبايلين دول","after":[]}]}'
+    llm = AgentLLM({"planner": [say(one)], "support": [say("سنة.")]})
+    out = handle_chat(session, llm, user, UNKNOWN, planner_mode="hybrid")
+    assert out.agent == "support" and out.trace["route"]["by"] != "llm_planner"
+
+
+def test_the_model_cannot_plan_a_cancellation_for_a_visitor(session):
+    bad = (
+        '{"tasks":[{"agent":"order_actions","text":"الغي طلب 10001","after":[]},'
+        '{"agent":"shopping","text":"وعايز موبايل لو","after":[]}]}'
+    )
+    message = "لو سمحت الغي طلب 10001 وعايز موبايل لو"
+    llm = AgentLLM({"planner": [say(bad)], "shopping": [say("أ")], "support": [say("ب")]})
+    out = handle_chat(session, llm, None, message, planner_mode="hybrid")
+    assert out.trace["route"]["by"] != "llm_planner"

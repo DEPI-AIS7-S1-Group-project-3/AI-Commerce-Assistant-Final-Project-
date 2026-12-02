@@ -151,6 +151,14 @@ answered once. The planner is rules, the aggregator has no LLM call, a confirmat
 always last, and each part passes the guard on its own. Design, limits and checks are in
 [orchestration.md](orchestration.md).
 
+## D12. LLM planner as a validated proposer
+
+The rules planner stays first. The model plans only messages the rules cannot place or flag as
+suspect (`PLANNER_MODE=hybrid`), so the free-tier quota is spent where rules fail. Its JSON plan
+is accepted only after strict checks (allowed agents per role, numbers and words taken from the
+message, action words for `order_actions`, valid `after`). Any failure falls back to the rules.
+`rules` never calls the model; `llm` is for evaluation. Details in [orchestration.md](orchestration.md).
+
 ## Build order
 
 1. Tool schemas from type hints (`agents/common.py`) + the weak-hints test.

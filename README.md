@@ -113,7 +113,7 @@ How it stays safe and predictable (details in [docs/router-decisions.md](docs/ro
 |---|---|
 | `uv run python -m scripts.router_eval` | the router on labelled messages, with the real model |
 | `uv run python -m scripts.support_eval` | the Support Agent's answers and sources, with the real model (needs Qdrant) |
-| `uv run python -m scripts.planner_eval` | how a message is split into tasks (no model, no database) |
+| `uv run python -m scripts.planner_eval` | how a message is split into tasks (no model, no database); add `--mode hybrid` or `--mode llm` to test the model planner (`PLANNER_MODE`) |
 | `uv run python -m scripts.orchestration_eval` | compound messages end to end, with the real model; nothing is saved |
 | `uv run python -m scripts.chat_smoke` | end to end: cancel with confirmation, visitor limits |
 | `uv run python -m scripts.demo_run --out demo-transcript.md` | the 16 demo questions, with a transcript to read |

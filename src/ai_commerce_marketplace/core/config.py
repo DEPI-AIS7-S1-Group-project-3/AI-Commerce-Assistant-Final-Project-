@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -33,6 +35,10 @@ class Settings(BaseSettings):
     llm_providers: str = "gemini,groq,openrouter"
     llm_timeout_s: float = 30.0
     llm_gemini_thinking: str = "auto"  # auto | none | minimal | low | medium | high
+    # Who splits a message into tasks: "rules" (keywords only, no model call), "hybrid" (rules,
+    # and the model only for a message the rules cannot place or may have missed a part of) or
+    # "llm" (the model for every message of a role with several agents).
+    planner_mode: Literal["rules", "hybrid", "llm"] = "hybrid"
     assistant_debug_trace: bool = False  # return the routing/tool trace in /assistant/chat
     assistant_rate_limit_per_minute: int = 20  # per user (or IP for visitors); 0 = off
     llm_models: dict[str, str] = {}  # per-provider model override, e.g. {"gemini": "..."}

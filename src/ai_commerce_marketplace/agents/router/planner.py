@@ -5,7 +5,8 @@
            t2 support:  "الشحن بكام؟"            (no dependency: both can run together)
 
 It uses the same keyword rules as the router (``rules.route``), so planning costs no LLM call
-and the free-tier quota is spent only on the agents' own answers. The steps:
+and the free-tier quota is spent only on the agents' own answers. ``planner_llm`` may propose a
+plan for messages the rules cannot read (``suspect`` finds them). The steps:
 
 1. Split the message into clauses: sentence marks, words such as "وكمان" / "وبعدين", commas,
    and a "و" that joins two clauses.
@@ -117,7 +118,7 @@ def _split_waw(text: str, role: Role) -> list[str]:
     words = text.split()
     for i in range(1, len(words)):
         word = words[i]
-        if not (word == "و" or (word.startswith("و") and len(word) >= 4)):
+        if not (word in {"و", "and"} or (word.startswith("و") and len(word) >= 4)):
             continue
         left, right = " ".join(words[:i]), " ".join(words[i:])
         a, b = _decide(left, role), _decide(right, role)
@@ -137,7 +138,7 @@ def _clauses(message: str, role: Role) -> list[_Clause]:
                 continue
             for piece in _COMMA.split(part):
                 for text in _split_waw(piece.strip(), role):
-                    text = re.sub(r"^و\s+", "", text.strip())
+                    text = re.sub(r"^(?:و|and)\s+", "", text.strip(), flags=re.I)
                     if text:
                         out.append(_Clause(text, sequential))
                         sequential = False
@@ -201,3 +202,44 @@ def plan(message: str, role: Role) -> Plan | None:
             ):
                 after[clause.agent].add(ids[earlier])
     return Plan(tuple(Task(ids[a], a, " ".join(texts[a]), tuple(sorted(after[a]))) for a in order))
+
+
+def _pairs(message: str) -> list[tuple[str, str]]:
+    """Every way to cut the message in two at a mark, a connector word or a "و"."""
+    pieces: list[str] = []
+    for sentence in _SENTENCE.split(message):
+        for part in _CONNECTOR.split(sentence)[::2]:
+            pieces += [p.strip() for p in _COMMA.split(part) if p.strip()]
+    pairs = list(zip(pieces, pieces[1:], strict=False))
+    for piece in pieces:
+        words = piece.split()
+        for i in range(1, len(words)):
+            if words[i] in {"و", "and"} or (words[i].startswith("و") and len(words[i]) >= 4):
+                pairs.append((" ".join(words[:i]), " ".join(words[i:])))
+    return pairs
+
+
+def suspect(message: str, role: Role) -> bool:
+    """Whether the message may hold two requests that the rules could not tell apart.
+
+    True when it can be cut in two parts of at least two words where the rules place one part
+    and not the other: the unplaced part may be a request in wording the rules do not know. Only
+    then is it worth a model call. A message whose parts all go to the same agent is not
+    suspect, and neither is one the rules already split.
+    """
+    if len(ALLOWED[role]) < 2:
+        return False
+    whole = route(message, role, None)
+    for left, right in _pairs(message):
+        if len(left.split()) < 2 or len(right.split()) < 2:
+            continue
+        a, b = _decide(left, role), _decide(right, role)
+        if (a is None) == (b is None):
+            continue
+        # "عايز موبايل وسعره كام": a short tail the rules cannot place, after a part that goes
+        # where the whole message goes, is a detail of that request, not a second one.
+        placed, tail = (left, right) if a else (right, left)
+        if len(tail.split()) <= 3 and whole is not None and whole.agent == (a or b):
+            continue
+        return True
+    return False

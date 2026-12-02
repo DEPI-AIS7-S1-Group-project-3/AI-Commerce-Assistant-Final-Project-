@@ -29,5 +29,20 @@
   {"id": 28, "message": "ايه الفرق بين الموبايلين دول وايه ضمانهم", "role": "customer", "expected": [{"agent": "shopping", "after": []}, {"agent": "support", "after": ["shopping"]}], "known_gap": "the rules do not know 'الموبايلين' as a product"},
   {"id": 29, "message": "show me a phone under 9000 then what is the return policy", "role": "visitor", "expected": [{"agent": "shopping", "after": []}, {"agent": "support", "after": ["shopping"]}], "known_gap": "the rules do not know 'show' and 'phone under' as a search"},
   {"id": 30, "message": "طلبي 10001 اتأخر وعايز اكنسله", "role": "customer", "expected": [{"agent": "support", "after": []}, {"agent": "order_actions", "after": []}], "known_gap": "'عايز' without an order number reads as shopping in the rules"},
-  {"id": 31, "message": "عايز اعرف سعر الايفون وهل ينفع ارجعه لو معجبنيش", "role": "customer", "expected": [{"agent": "shopping", "after": []}, {"agent": "order_actions", "after": ["shopping"]}], "known_gap": "no mark between the parts and 'ينفع' makes it a policy question"}
+  {"id": 31, "message": "عايز اعرف سعر الايفون وهل ينفع ارجعه لو معجبنيش", "role": "customer", "expected": [{"agent": "shopping", "after": []}, {"agent": "order_actions", "after": ["shopping"]}], "known_gap": "no mark between the parts and 'ينفع' makes it a policy question"},
+  {"id": 32, "message": "عاوز اعرف هو الجهاز اللي طلبته وصل فين وبرضه محتاج اشتري كفر للموبايل", "role": "customer", "expected": [{"agent": "support", "after": []}, {"agent": "shopping", "after": []}]},
+  {"id": 33, "message": "مين اشهر ماركة تلفزيونات عندكم وهل بتوصلوا اسوان", "role": "visitor", "expected": [{"agent": "shopping", "after": []}, {"agent": "support", "after": []}], "known_gap": "the keyword rules do not place or split this wording"},
+  {"id": 34, "message": "Do you deliver to Alexandria, and which laptops do you have under 20000?", "role": "visitor", "expected": [{"agent": "support", "after": []}, {"agent": "shopping", "after": []}], "known_gap": "the keyword rules do not place or split this wording"},
+  {"id": 35, "message": "Cancel order 10002 and tell me how long the warranty is", "role": "customer", "expected": [{"agent": "order_actions", "after": []}, {"agent": "support", "after": []}]},
+  {"id": 36, "message": "ارجعلي طلب 10003 وبعدها دورلي على بديل ارخص", "role": "customer", "expected": [{"agent": "order_actions", "after": []}, {"agent": "shopping", "after": ["order_actions"]}]},
+  {"id": 37, "message": "هل الطلب 10001 اتشحن؟ لو لسه الغيه", "role": "customer", "expected": [{"agent": "support", "after": []}, {"agent": "order_actions", "after": ["support"]}]},
+  {"id": 38, "message": "قولي طرق الدفع المتاحة وعايز اعرف اسعار الشاشات", "role": "visitor", "expected": [{"agent": "support", "after": []}, {"agent": "shopping", "after": []}]},
+  {"id": 39, "message": "ممكن تساعدني اختار تابلت للمذاكرة وتقولي سياسة الاسترجاع بتاعتكم", "role": "visitor", "expected": [{"agent": "shopping", "after": []}, {"agent": "support", "after": []}], "known_gap": "the keyword rules do not place or split this wording"},
+  {"id": 40, "message": "مش فاكر رقم طلبي بس اشتريت سماعه امبارح، فين وصلت؟ وفيه خصومات على الهواتف دلوقتي؟", "role": "customer", "expected": [{"agent": "support", "after": []}, {"agent": "shopping", "after": []}], "known_gap": "the keyword rules do not place or split this wording"},
+  {"id": 41, "message": "الشحن بياخد كام يوم", "role": "visitor", "expected": null},
+  {"id": 42, "message": "عايز احسن لابتوب للالعاب بسعر معقول", "role": "visitor", "expected": null},
+  {"id": 43, "message": "هل الطلب لو اتأخر ينفع ارجعه ولا استناه", "role": "customer", "expected": null},
+  {"id": 44, "message": "السلام عليكم، عايز اسأل عن الشحن", "role": "visitor", "expected": null},
+  {"id": 45, "message": "هل في ضمان على المنتجات المستعملة؟ وهل فيه استبدال؟", "role": "visitor", "expected": null},
+  {"id": 46, "message": "الغي طلب 10002 وبعدين ارجع طلب 10003", "role": "customer", "expected": null}
 ]
