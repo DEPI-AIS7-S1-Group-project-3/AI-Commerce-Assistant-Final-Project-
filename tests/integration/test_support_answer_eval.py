@@ -11,6 +11,7 @@ from scripts.support_eval import (
     DOCUMENT,
     DOCUMENT_NAME,
     Answer,
+    describe,
     find_order,
     grade,
     run,
@@ -18,6 +19,7 @@ from scripts.support_eval import (
 )
 from sqlalchemy import func, select
 
+from ai_commerce_marketplace.agents.runner import ToolTrace
 from ai_commerce_marketplace.database.models import KnowledgeDocument
 from ai_commerce_marketplace.rag.vector_store import VectorStore
 from ai_commerce_marketplace.services import indexing, knowledge
@@ -60,11 +62,18 @@ UNKNOWN = {"expect": {"unknown": True}}
         # Wordings the real model used.
         (UNKNOWN, Answer("مفيش أي نص في سياسات المتجر بيوضح وجود خصم.", SEARCHED), None),
         (UNKNOWN, Answer("مفيش في سياسات المتجر أي ذكر لوجود فروع.", SEARCHED), None),
+        (UNKNOWN, Answer("حسب المكتوب، مفيش أي بند بيذكر خصم للطلبة.", SEARCHED), None),
+        (UNKNOWN, Answer("معندناش أي نص في سياسات المتجر بيوضح وجود فروع.", SEARCHED), None),
         (UNKNOWN, Answer("مفيش مشكلة، تقدر تقسط على سنة.", SEARCHED), "not written"),
         (UNKNOWN, Answer("ده خارج نطاق اللي بقدر أساعدك فيه.", SEARCHED), "not written"),
         (UNKNOWN, Answer("مش مكتوب (سياسة الشحن، بند 5)", SEARCHED), "cites a source"),
         ({"expect": {"excludes": ["التحرير"]}}, Answer("في شارع التحرير", ()), "says"),
         ({"expect": {"cites_document": True}}, Answer("في الدقي", ()), "seller document"),
+        (
+            {"expect": {"cites_document": True}},
+            Answer(f"في الدقي ({DOCUMENT_NAME.replace('-', chr(0x2011))})", ()),
+            None,
+        ),
     ],
 )
 def test_grading(case, answer, problem):
@@ -92,6 +101,21 @@ def test_a_returnable_order_is_found_ten_days_after_delivery(session):
     assert found.now - order.delivered_at == timedelta(days=10)
 
 
+@pytest.mark.parametrize(
+    ("result", "outcome"),
+    [
+        ({"sections": [{}]}, "1 policy passages, seller documents not requested"),
+        (
+            {"sections": [], "store_documents": [], "store_documents_searched": False},
+            "0 policy passages, seller documents unavailable",
+        ),
+    ],
+)
+def test_a_search_is_described(result, outcome):
+    trace = ToolTrace("policy_search", {"query": "x"}, True, None, 1)
+    assert describe(trace, result) == f'policy_search {{"query": "x"}} -> {outcome}'
+
+
 def test_the_run_uses_a_temporary_collection_and_removes_it(session, monkeypatch, capsys):
     client = QdrantClient(":memory:")
     real = indexing.Indexer(ConceptEmbedder(), VectorStore(client, uuid.uuid4().hex, DIM))
@@ -105,9 +129,11 @@ def test_the_run_uses_a_temporary_collection_and_removes_it(session, monkeypatch
     )
     with temporary_index(session):
         assert indexing.get_indexer() is not real
-        code = run(llm, session, [CASES[10]], order)
+        code = run(llm, session, [CASES[10]], order, show=True)
     out = capsys.readouterr().out
     assert (code, "passed=1" in out) == (0, True), out
+    assert f'"order_id": {order.id}}} -> ' in out and " seller passages" in out, out
+    assert "(answered)" in out
     assert indexing.get_indexer() is real
     assert client.get_collections().collections == []
     session.rollback()
