@@ -3,6 +3,7 @@
     uv run python -m scripts.support_eval            # all questions
     uv run python -m scripts.support_eval --ids 8 9  # some of them
     uv run python -m scripts.support_eval --show     # print every reply
+    uv run python -m scripts.support_eval --ids 13 --repeat 3   # how steady one answer is
 
 Needs a seeded database, an LLM key and, for the questions about seller documents, Qdrant and
 GEMINI_API_KEY. About 30 LLM calls for the whole set.
@@ -76,10 +77,11 @@ UNKNOWN_PHRASES = (
     "السياسات مش بتذكر",
     "السياسات ما بتذكرش",
 )
-# "There is no ... mention / text / information", with up to five words in between, as in
-# "مفيش في سياسات المتجر أي ذكر". Matched on normalized text.
+# "There is no ... mention / text / clause / information", with up to five words in between,
+# as in "مفيش في سياسات المتجر أي ذكر". Matched on normalized text.
 NOTHING_WRITTEN = re.compile(
-    r"(?:مفيش|مافيش|ما فيش|لا يوجد)(?: \S+){0,5}? (?:ذكر|نص|معلومه|معلومات)(?!\S)"
+    r"(?:مفيش|مافيش|ما فيش|معندناش|معنديش|لا يوجد)"
+    r"(?: \S+){0,5}? (?:ذكر|بيذكر|نص|بند|معلومه|معلومات)(?!\S)"
 )
 
 
@@ -106,6 +108,27 @@ class Answer:
     tools: tuple[str, ...]
     removed_citations: tuple[str, ...] = ()
     leaked: bool = False
+    raw: str = ""  # the model's own words, before the guard changed anything
+    model: str = ""  # which model answered last, and how the run ended
+    calls: tuple[str, ...] = ()  # each tool call with its arguments and what came back
+
+
+def describe(trace: runner.ToolTrace, result: dict[str, Any]) -> str:
+    """One tool call on one line, to tell a wrong call from a wrong answer."""
+    arguments = json.dumps(trace.arguments, ensure_ascii=False)
+    if trace.error:
+        outcome = trace.error
+    elif trace.tool == "policy_search":
+        outcome = f"{len(result.get('sections', []))} policy passages"
+        if "store_documents" not in result:
+            outcome += ", seller documents not requested"
+        elif not result["store_documents_searched"]:
+            outcome += ", seller documents unavailable"
+        else:
+            outcome += f", {len(result['store_documents'])} seller passages"
+    else:
+        outcome = "ok"
+    return f"{trace.tool} {arguments} -> {outcome}"
 
 
 def grade(case: dict[str, Any], answer: Answer, window_days: int = 14) -> list[str]:
@@ -123,7 +146,7 @@ def grade(case: dict[str, Any], answer: Answer, window_days: int = 14) -> list[s
             problems.append(f"does not cite {wanted} (cited: {sorted(cited) or 'nothing'})")
     if (expect.get("cites") or expect.get("unknown")) and not POLICY_TOOLS & set(answer.tools):
         problems.append("did not read the policies")
-    if expect.get("cites_document") and DOCUMENT_NAME not in answer.reply:
+    if expect.get("cites_document") and DOCUMENT_NAME not in citations.plain(answer.reply):
         problems.append("does not cite the seller document")
     for options in expect.get("contains", []):
         words = [normalize_ar(o.replace("{window}", str(window_days))) for o in options]
@@ -158,6 +181,9 @@ def ask(
         tuple(t.tool for t in result.trace),
         tuple(report.removed_citations),
         report.leaked,
+        result.reply,
+        f"{result.provider}/{result.model} ({result.finish})",
+        tuple(describe(t, r) for t, (_, r) in zip(result.trace, result.tool_results, strict=True)),
     )
 
 
@@ -224,8 +250,12 @@ def run(
         for problem in problems:
             print(f"      - {problem}")
         if problems or show:
-            print(f"      tools: {list(answer.tools)}")
+            print(f"      model: {answer.model}")
+            for line in answer.calls:
+                print(f"      tool: {line}")
             print(f"      reply: {answer.reply}")
+            if answer.leaked:
+                print(f"      before the guard: {answer.raw}")
     print(f"\npassed={passed} failed={failed} errors={errors} skipped={skipped}")
     return 0 if not (failed or errors or skipped) else 1
 
@@ -234,11 +264,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Check the Support Agent's answers")
     parser.add_argument("--ids", type=int, nargs="+", help="only these questions")
     parser.add_argument("--show", action="store_true", help="print every reply")
+    parser.add_argument("--repeat", type=int, default=1, help="ask each question this many times")
     parser.add_argument("--delay", type=float, default=0.0, help="seconds between questions")
     args = parser.parse_args()
     cases = json.loads(CASES_FILE.read_text(encoding="utf-8"))
     if args.ids:
         cases = [c for c in cases if c["id"] in args.ids]
+    cases = [case for case in cases for _ in range(max(args.repeat, 1))]
 
     llm = get_llm_client()
     with SessionLocal() as session:
