@@ -80,6 +80,17 @@ def test_no_match_is_reported_as_empty_not_error(session):
     assert r["products"] == []
 
 
+def test_multi_word_query_needs_every_word_and_accepts_synonyms(session):
+    cat = f.make_category(session, slug="srch-bluetooth")
+    earbuds = f.make_product(session, category_id=cat.id, title_ar="سماعات أذن لاسلكية")
+    f.make_product(session, category_id=cat.id, title_ar="سماعة رأس سلكية")
+    f.make_product(session, category_id=cat.id, title_ar="مكبر صوت بلوتوث")
+
+    r = search(session, category="srch-bluetooth", query="سماعه بلوتوث")
+
+    assert [c["id"] for c in r["products"]] == [earbuds.id]
+
+
 def test_limit_is_applied_and_validated(session):
     cat = f.make_category(session, slug="srch-limit")
     for _ in range(3):
