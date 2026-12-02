@@ -7,12 +7,11 @@ Needs a seeded database (docs/demo-data.md). It uses the demo customer and order
 nothing is saved: every message runs inside a transaction that is rolled back, and the
 cancellation scenario stops at the question (it is never answered "yes").
 
-Each scenario checks the plan (which agents, which waits for which), that the reply has a part
-for every task, that nothing internal leaked, and, for the cancellation, that the order is
-still unchanged and the question comes last. It also prints how long the run took next to the
-sum of the tasks' own times, which is what running them together saves. About 2 to 3 LLM calls
-per scenario.
-"""
+The checks are simple: read the replies too (a clarifying question from one part, for example, is
+not a failure here). Each scenario checks the plan (which agents, which waits for which), that the
+reply has a part for every task, that nothing internal leaked, and, for the cancellation, that the
+order is still unchanged and the question comes last. It also prints how long each run took. About
+2 to 3 LLM calls per scenario."""
 
 import argparse
 import sys
@@ -27,6 +26,7 @@ from ai_commerce_marketplace.database.models.order import Order
 from ai_commerce_marketplace.database.models.user import User
 from ai_commerce_marketplace.database.session import SessionLocal
 from ai_commerce_marketplace.llm import LLMClient, LLMError, get_llm_client
+from ai_commerce_marketplace.nlp.arabic import normalize_ar
 
 
 @dataclass(frozen=True)
@@ -38,7 +38,11 @@ class Scenario:
     waits: dict[str, str] = field(default_factory=dict)  # agent -> agent it waits for
     customer: bool = False
     asks_confirmation: bool = False
+    contains: tuple[str, ...] = ()  # one word per part, from the part's own answer
 
+
+# Each agent answers its own part; these would mean it handed a part away instead.
+REFERRALS = ("مساعد التسوق", "مساعد الدعم", "من اختصاص", "خارج نطاق", "مش من اختصاصي")
 
 SCENARIOS = (
     Scenario(
@@ -46,6 +50,7 @@ SCENARIOS = (
         "two independent parts",
         "عايز موبايل سامسونج رخيص وكمان الشحن بكام؟",
         ("shopping", "support"),
+        contains=("سامسونج", "60"),
     ),
     Scenario(
         2,
@@ -53,6 +58,7 @@ SCENARIOS = (
         "دورلي على لابتوب للبرمجة وبعد كده قولي الضمان بتاعه كام",
         ("shopping", "support"),
         {"support": "shopping"},
+        contains=("ضمان",),
     ),
     Scenario(
         3,
@@ -60,6 +66,7 @@ SCENARIOS = (
         "فين طلبي 10002؟ وكمان عايز اشتري سماعه",
         ("support", "shopping"),
         customer=True,
+        contains=("10002", "سماع"),
     ),
     Scenario(
         4,
@@ -68,6 +75,7 @@ SCENARIOS = (
         ("order_actions", "support"),
         customer=True,
         asks_confirmation=True,
+        contains=("ضمان",),
     ),
 )
 
@@ -90,6 +98,15 @@ def check(s: Scenario, out: ChatResult, order_status: str | None, status_before:
         problems.append("a part could not be answered (LLM error)")
     if len(out.reply.strip()) < 20:
         problems.append("the reply is almost empty")
+    text = normalize_ar(out.reply)
+    for word in s.contains:
+        if normalize_ar(word) not in text:
+            problems.append(f"no part of the reply has '{word}'")
+    for phrase in REFERRALS:
+        if normalize_ar(phrase) in text:
+            problems.append(
+                f"sends the customer to another assistant or says it is not its job: '{phrase}'"
+            )
     if s.asks_confirmation:
         question = (out.needs_confirmation or {}).get("question")
         if not question:

@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 import pytest
 from sqlalchemy import select
 
+from ai_commerce_marketplace.agents.router.execution import without_greeting
 from ai_commerce_marketplace.agents.router.graph import handle_chat
 from ai_commerce_marketplace.database.models.conversation import ChatMessage, Conversation
 from ai_commerce_marketplace.database.models.user import User
@@ -36,14 +37,12 @@ def test_independent_parts_run_at_the_same_time(session):
     assert [t["after"] for t in out.trace["plan"]] == [[], []]
 
 
-def test_each_agent_is_told_which_part_is_its_own(session):
+def test_each_agent_is_asked_only_its_own_part(session):
+    # Seeing the other part made agents mention it and send the customer to "the other assistant"
     llm = AgentLLM({"shopping": [say("ok")], "support": [say("ok")]})
     handle_chat(session, llm, None, BOTH)
-    shopping_asked = llm.sent["shopping"][0][-1].content
-    assert BOTH in shopping_asked and "جاوب على الجزء ده بس: «عايز موبايل تحت 10000 جنيه»" in (
-        shopping_asked
-    )
-    assert "«الشحن بكام»" in llm.sent["support"][0][-1].content
+    assert llm.sent["shopping"][0][-1].content == "عايز موبايل تحت 10000 جنيه"
+    assert llm.sent["support"][0][-1].content == "الشحن بكام"
 
 
 def test_a_dependent_part_waits_and_sees_the_answer_it_needs(session):
@@ -178,3 +177,28 @@ def test_agents_can_use_their_tools_at_the_same_time(session):
     tools = {t["tool"]: t for t in out.trace["tools"]}
     assert tools["search_products"]["ok"] and tools["policy_search"]["ok"]
     assert {t["task"] for t in out.trace["tools"]} == {"t1", "t2"}
+
+
+def test_only_the_first_part_keeps_its_greeting(session):
+    llm = AgentLLM(
+        {
+            "shopping": [say("أهلاً بك في دكان تك! لقيت لك موبايل.")],
+            "support": [say("أهلاً بك! الشحن مجاني.")],
+        }
+    )
+    out = handle_chat(session, llm, None, BOTH)
+    assert out.reply == "أهلاً بك في دكان تك! لقيت لك موبايل.\n\nالشحن مجاني."
+
+
+@pytest.mark.parametrize(
+    ("text", "kept"),
+    [
+        ("اهلا بيك في دكان تك! عينيّ ليك، عندنا سماعات.", "عينيّ ليك، عندنا سماعات."),
+        ("أهلاً بك! الشحن مجاني.", "الشحن مجاني."),
+        ("أهلاً بك!", "أهلاً بك!"),  # only a greeting: kept
+        ("الأهلي فاز.", "الأهلي فاز."),  # not a greeting
+        ("مساء الخير. الضمان سنة.", "الضمان سنة."),
+    ],
+)
+def test_without_greeting(text, kept):
+    assert without_greeting(text) == kept

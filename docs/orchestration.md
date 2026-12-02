@@ -45,7 +45,8 @@ starts with "لو" (if), or points back ("ده", "دي", "بتاعه"). A task t
 question and answer as context. A wrong wait only costs time; a missing one would make an agent
 answer without what it needed, so the markers are broad. Everything else runs together.
 
-Each agent is shown the whole message but told to answer only its part.
+An agent is asked only its own part. When it was shown the whole message, each agent mentioned
+the other parts in its answer ("that is for the shopping assistant").
 
 ## Running (`agents/router/execution.py`)
 

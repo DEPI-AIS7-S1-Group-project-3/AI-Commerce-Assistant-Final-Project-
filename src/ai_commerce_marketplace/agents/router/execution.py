@@ -1,8 +1,13 @@
 """Running the tasks of a plan and putting their answers together.
 
-``TaskRunner.run`` answers one task with its agent. The graph calls it once per task, several at
-the same time when the tasks do not depend on each other (LangGraph runs the branches of one
-step in parallel threads). ``aggregate`` then builds the single reply.
+``TaskRunner.run`` answers one task with its agent. In a compound message the agent is asked
+only its own part. Seeing the whole message made each agent mention the other parts ("that is
+for the shopping assistant") in its answer. A part that points back at an earlier one waits for
+it and gets its answer as context, so it does not need the rest.
+
+The graph calls it once per task, several at the same time when the tasks do not depend on each
+other (LangGraph runs the branches of one step in parallel threads). ``aggregate`` then builds the
+single reply.
 
 Two things make parallel runs safe:
 
@@ -16,6 +21,7 @@ It makes no LLM call: another call would cost quota and could change a number, a
 confirmation question that the earlier checks verified.
 """
 
+import re
 import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
@@ -54,13 +60,6 @@ class TaskResult:
     report: guards.GuardReport | None = None
 
 
-def wrap(message: str, task: Task, compound: bool) -> str:
-    """What the agent is asked. Of a compound message it sees all of it but answers its part."""
-    if not compound:
-        return message
-    return f"رسالة العميل الكاملة: «{message}»\nجاوب على الجزء ده بس: «{task.text}»"
-
-
 @dataclass
 class TaskRunner:
     llm: Any
@@ -97,7 +96,7 @@ class TaskRunner:
                 self.llm,
                 self._spec(task.agent),
                 self.make_context(task.agent),
-                wrap(message, task, compound),
+                task.text if compound else message,
                 [*history, *context],
                 today=self.now.date(),
             )
@@ -140,11 +139,25 @@ class TaskRunner:
         return out
 
 
+# A greeting sentence at the start of a part: "أهلاً بك في دكان تك!" up to its first mark.
+_GREETING = re.compile(r"^\s*(?:أهلا|اهلا|أهلاً|مرحبا|مرحباً|صباح|مساء|هلا)[^.!؟?\n]{0,60}[.!]\s*")
+
+
+def without_greeting(text: str) -> str:
+    """The text without its opening greeting; a text that is only a greeting is kept."""
+    stripped = _GREETING.sub("", text, count=1)
+    return stripped if stripped.strip() else text
+
+
 def compose(results: Sequence[TaskResult]) -> str:
-    """The answers in plan order; a confirmation question goes last, a failed part is said."""
-    parts = []
+    """The answers in plan order; a confirmation question goes last, a failed part is said.
+
+    Each part opens with its own greeting, so only the first part keeps one.
+    """
+    parts: list[str] = []
     for r in sorted(results, key=lambda r: r.question is not None):
-        parts.append(r.reply if r.error is None else PART_FAILED.format(topic=TOPIC[r.task.agent]))
+        text = r.reply if r.error is None else PART_FAILED.format(topic=TOPIC[r.task.agent])
+        parts.append(without_greeting(text) if parts else text)
     return "\n\n".join(p for p in parts if p)
 
 
