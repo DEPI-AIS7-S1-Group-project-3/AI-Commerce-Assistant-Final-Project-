@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 import pytest
 from sqlalchemy import select
 
+from ai_commerce_marketplace.agents.router.execution import without_greeting
 from ai_commerce_marketplace.agents.router.graph import handle_chat
 from ai_commerce_marketplace.database.models.conversation import ChatMessage, Conversation
 from ai_commerce_marketplace.database.models.user import User
@@ -176,3 +177,28 @@ def test_agents_can_use_their_tools_at_the_same_time(session):
     tools = {t["tool"]: t for t in out.trace["tools"]}
     assert tools["search_products"]["ok"] and tools["policy_search"]["ok"]
     assert {t["task"] for t in out.trace["tools"]} == {"t1", "t2"}
+
+
+def test_only_the_first_part_keeps_its_greeting(session):
+    llm = AgentLLM(
+        {
+            "shopping": [say("أهلاً بك في دكان تك! لقيت لك موبايل.")],
+            "support": [say("أهلاً بك! الشحن مجاني.")],
+        }
+    )
+    out = handle_chat(session, llm, None, BOTH)
+    assert out.reply == "أهلاً بك في دكان تك! لقيت لك موبايل.\n\nالشحن مجاني."
+
+
+@pytest.mark.parametrize(
+    ("text", "kept"),
+    [
+        ("اهلا بيك في دكان تك! عينيّ ليك، عندنا سماعات.", "عينيّ ليك، عندنا سماعات."),
+        ("أهلاً بك! الشحن مجاني.", "الشحن مجاني."),
+        ("أهلاً بك!", "أهلاً بك!"),  # only a greeting: kept
+        ("الأهلي فاز.", "الأهلي فاز."),  # not a greeting
+        ("مساء الخير. الضمان سنة.", "الضمان سنة."),
+    ],
+)
+def test_without_greeting(text, kept):
+    assert without_greeting(text) == kept
