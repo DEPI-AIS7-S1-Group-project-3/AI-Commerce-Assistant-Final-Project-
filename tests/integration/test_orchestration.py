@@ -36,14 +36,12 @@ def test_independent_parts_run_at_the_same_time(session):
     assert [t["after"] for t in out.trace["plan"]] == [[], []]
 
 
-def test_each_agent_is_told_which_part_is_its_own(session):
+def test_each_agent_is_asked_only_its_own_part(session):
+    # Seeing the other part made agents mention it and send the customer to "the other assistant"
     llm = AgentLLM({"shopping": [say("ok")], "support": [say("ok")]})
     handle_chat(session, llm, None, BOTH)
-    shopping_asked = llm.sent["shopping"][0][-1].content
-    assert BOTH in shopping_asked and "جاوب على الجزء ده بس: «عايز موبايل تحت 10000 جنيه»" in (
-        shopping_asked
-    )
-    assert "«الشحن بكام»" in llm.sent["support"][0][-1].content
+    assert llm.sent["shopping"][0][-1].content == "عايز موبايل تحت 10000 جنيه"
+    assert llm.sent["support"][0][-1].content == "الشحن بكام"
 
 
 def test_a_dependent_part_waits_and_sees_the_answer_it_needs(session):
