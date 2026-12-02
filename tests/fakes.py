@@ -41,6 +41,7 @@ class AgentLLM:
         "support": "مساعد الدعم",
         "shopping": "مساعد تسوق",
         "order_actions": "مساعد طلبات العملاء",
+        "planner": "You split a message",
     }
 
     def __init__(self, scripts, meet=0):
