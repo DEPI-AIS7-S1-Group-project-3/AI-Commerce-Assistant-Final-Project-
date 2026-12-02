@@ -21,6 +21,7 @@ It makes no LLM call: another call would cost quota and could change a number, a
 confirmation question that the earlier checks verified.
 """
 
+import re
 import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
@@ -138,11 +139,25 @@ class TaskRunner:
         return out
 
 
+# A greeting sentence at the start of a part: "أهلاً بك في دكان تك!" up to its first mark.
+_GREETING = re.compile(r"^\s*(?:أهلا|اهلا|أهلاً|مرحبا|مرحباً|صباح|مساء|هلا)[^.!؟?\n]{0,60}[.!]\s*")
+
+
+def without_greeting(text: str) -> str:
+    """The text without its opening greeting; a text that is only a greeting is kept."""
+    stripped = _GREETING.sub("", text, count=1)
+    return stripped if stripped.strip() else text
+
+
 def compose(results: Sequence[TaskResult]) -> str:
-    """The answers in plan order; a confirmation question goes last, a failed part is said."""
-    parts = []
+    """The answers in plan order; a confirmation question goes last, a failed part is said.
+
+    Each part opens with its own greeting, so only the first part keeps one.
+    """
+    parts: list[str] = []
     for r in sorted(results, key=lambda r: r.question is not None):
-        parts.append(r.reply if r.error is None else PART_FAILED.format(topic=TOPIC[r.task.agent]))
+        text = r.reply if r.error is None else PART_FAILED.format(topic=TOPIC[r.task.agent])
+        parts.append(without_greeting(text) if parts else text)
     return "\n\n".join(p for p in parts if p)
 
 
