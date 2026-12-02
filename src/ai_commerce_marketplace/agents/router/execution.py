@@ -1,8 +1,13 @@
 """Running the tasks of a plan and putting their answers together.
 
-``TaskRunner.run`` answers one task with its agent. The graph calls it once per task, several at
-the same time when the tasks do not depend on each other (LangGraph runs the branches of one
-step in parallel threads). ``aggregate`` then builds the single reply.
+``TaskRunner.run`` answers one task with its agent. In a compound message the agent is asked
+only its own part. Seeing the whole message made each agent mention the other parts ("that is
+for the shopping assistant") in its answer. A part that points back at an earlier one waits for
+it and gets its answer as context, so it does not need the rest.
+
+The graph calls it once per task, several at the same time when the tasks do not depend on each
+other (LangGraph runs the branches of one step in parallel threads). ``aggregate`` then builds the
+single reply.
 
 Two things make parallel runs safe:
 
@@ -54,13 +59,6 @@ class TaskResult:
     report: guards.GuardReport | None = None
 
 
-def wrap(message: str, task: Task, compound: bool) -> str:
-    """What the agent is asked. Of a compound message it sees all of it but answers its part."""
-    if not compound:
-        return message
-    return f"رسالة العميل الكاملة: «{message}»\nجاوب على الجزء ده بس: «{task.text}»"
-
-
 @dataclass
 class TaskRunner:
     llm: Any
@@ -97,7 +95,7 @@ class TaskRunner:
                 self.llm,
                 self._spec(task.agent),
                 self.make_context(task.agent),
-                wrap(message, task, compound),
+                task.text if compound else message,
                 [*history, *context],
                 today=self.now.date(),
             )
