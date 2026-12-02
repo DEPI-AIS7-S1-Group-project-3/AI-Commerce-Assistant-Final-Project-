@@ -29,7 +29,8 @@ calls as before (the planner uses no model).
 
 ## Planning (`agents/router/planner.py`)
 
-Rules only, the same keyword rules the router uses, so planning costs no LLM call.
+Rules first, the same keyword rules the router uses, so planning usually costs no LLM call. A model can
+plan the messages the rules cannot read (see "The LLM planner" below).
 
 1. **Split** into clauses at sentence marks, commas, words such as "وكمان" / "وبعدين" /
    "then" / "also", and a "و" that starts a part with a different agent than the part before.
@@ -47,6 +48,33 @@ answer without what it needed, so the markers are broad. Everything else runs to
 
 An agent is asked only its own part. When it was shown the whole message, each agent mentioned
 the other parts in its answer ("that is for the shopping assistant").
+
+## The LLM planner (`agents/router/planner_llm.py`)
+
+`PLANNER_MODE` (default `hybrid`):
+
+| Mode | Behaviour |
+|---|---|
+| `rules` | Rules only. The model is never asked to plan. |
+| `hybrid` | Rules first. The model is asked only when the rules cannot place the message, or when `planner.suspect` says one part is placed and another is not (a second request in wording the rules do not know). |
+| `llm` | The model plans every message. For evaluation, not for production. |
+
+The model is a proposer, never trusted. It returns JSON `{"tasks": [{"agent", "text", "after"}]}`
+and `parse` rejects the plan unless all of this holds:
+
+- 1 to 3 tasks, each agent allowed for the role (a visitor gets no `order_actions`; the seller is never split);
+- every number in a task's text is in the message;
+- at least 60% of a task's words come from the message (the model may cut, not rewrite);
+- an `order_actions` task contains words the rules read as an action;
+- `after` points only to an earlier task of another agent; tasks of one agent are joined.
+
+In `hybrid`, a plan from the model is used only when it has more than one task (or the rules had
+no answer at all); a rule decision is never overridden by a one-task plan. If the model fails
+or its plan is invalid, the router falls back to the rules or the single-agent path, with no
+second call when the model was already asked. The trace shows `by: "llm_planner"` and the provider.
+
+Limits: when the rules are wrong and not suspect (both parts placed on the same agent, or a
+wrong split), the model is not asked. Only `llm` mode would catch those.
 
 ## Running (`agents/router/execution.py`)
 
@@ -86,7 +114,9 @@ model, rounds and number of tool calls (or `failed` with the error code). `tools
 
 | Command | What it checks | Cost |
 |---|---|---|
-| `uv run python -m scripts.planner_eval` | 31 labelled messages: tasks, agents, waits | none |
+| `uv run python -m scripts.planner_eval` | 46 labelled messages: tasks, agents, waits (`--mode rules`, the default) | none |
+| `uv run python -m scripts.planner_eval --mode hybrid --delay 5` | the same messages with the model asked as in production; prints right/total, model calls | one call per asked message |
+| `uv run python -m scripts.planner_eval --mode llm --delay 5` | the model plans every message (comparison only) | about one call per message |
 | `uv run python -m scripts.orchestration_eval` | 4 compound messages through the whole assistant with your LLM key; nothing is saved | about 10 calls |
 | `uv run pytest tests/unit/test_planner.py tests/integration/test_orchestration.py` | the planner, real parallelism, order, failures, confirmation, guards | none |
 
@@ -96,8 +126,8 @@ run time.
 
 ## Limits
 
-- The planner is keyword rules. A clause the rules cannot place is not planned on its own, so a
-  compound request with a part in unusual wording is answered by one agent. English is weaker
+- The planner is keyword rules plus an optional model proposal in `hybrid` mode. Messages the
+  rules cannot place and `suspect` does not flag are answered by one agent. English is weaker
   than Egyptian Arabic. The known cases are marked `known_gap` in `router/eval/plans.json`.
 - The labelled messages were written by the planner's author and some were used to tune it: the
   score shows no regression, not accuracy on real customers' messages.
