@@ -159,3 +159,40 @@ def test_which_messages_are_worth_a_model_call(message, expected):
 
 def test_a_role_with_one_agent_is_never_suspect():
     assert suspect(MESSAGE, "seller") is False
+
+
+@pytest.mark.parametrize(
+    ("message", "first", "second", "agents"),
+    [
+        (
+            "اعرفني سياسة الارجاع وبعد كده دورلي على سماعه بلوتوث",
+            "اعرفني سياسة الارجاع",
+            "دورلي على سماعه بلوتوث",
+            ("support", "shopping"),
+        ),
+        (
+            "show me a phone then what is the return policy",
+            "show me a phone",
+            "what is the return policy",
+            ("shopping", "support"),
+        ),
+    ],
+)
+def test_a_wait_the_message_shows_is_kept_when_the_model_leaves_it_out(
+    message, first, second, agents
+):
+    text = reply((agents[0], first, []), (agents[1], second, []))
+    plan = parse(text, message, "customer")
+    assert [t.after for t in plan.tasks] == [(), ("t1",)]
+
+
+def test_two_parts_with_nothing_linking_them_run_together():
+    message = "عايز موبايل وكمان الشحن بكام"
+    text = reply(("shopping", "عايز موبايل", []), ("support", "الشحن بكام", []))
+    assert [t.after for t in parse(text, message, "customer").tasks] == [(), ()]
+
+
+def test_a_cancel_written_with_a_prefix_is_an_action():
+    message = "طلبي 10001 اتأخر وعايز اكنسله"
+    text = reply(("support", "طلبي 10001 اتأخر", []), ("order_actions", "وعايز اكنسله", []))
+    assert [t.agent for t in parse(text, message, "customer").tasks] == ["support", "order_actions"]
