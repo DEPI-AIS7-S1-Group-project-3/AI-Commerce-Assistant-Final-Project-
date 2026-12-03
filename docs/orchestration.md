@@ -68,6 +68,11 @@ and `parse` rejects the plan unless all of this holds:
 - an `order_actions` task contains words the rules read as an action;
 - `after` points only to an earlier task of another agent; tasks of one agent are joined.
 
+The waits are not left to the model: when the message itself shows one ("وبعدين", "بعد كده",
+"then", a part starting with "لو", or "ده" / "بتاعه"), the dependency is added to the plan even if the
+model left it out. In the first real run the model missed "وبعدين" every time. An action word may also
+be a prefixed form such as "اكنسله".
+
 In `hybrid`, a plan from the model is used only when it has more than one task (or the rules had
 no answer at all); a rule decision is never overridden by a one-task plan. If the model fails
 or its plan is invalid, the router falls back to the rules or the single-agent path, with no
