@@ -60,3 +60,39 @@ class OrderDetail(OrderSummary):
     payment_method: str
     payment_status: str
     items: list[OrderLine]
+
+
+class Category(BaseModel):
+    slug: str
+    name_ar: str
+    name_en: str
+    spec_kind: str | None = None
+
+
+class Brand(BaseModel):
+    slug: str
+    name: str
+    name_ar: str | None = None
+
+
+class ProductComparison(BaseModel):
+    products: list[ProductDetail]
+    spec_keys: list[str]
+    missing_ids: list[int]
+
+
+class ReviewExcerpt(BaseModel):
+    rating: int
+    text: str
+    verified: bool
+    date: str
+
+
+class ReviewsSummary(BaseModel):
+    product_id: int
+    rating_avg: Decimal | None = None
+    rating_count: int
+    distribution: dict[str, int]
+    positive: list[ReviewExcerpt]
+    negative: list[ReviewExcerpt]
+    empty: bool
