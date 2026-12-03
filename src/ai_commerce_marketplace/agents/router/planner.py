@@ -151,6 +151,15 @@ def _points_back(text: str) -> bool:
     return bool(_POINTERS & set(words)) or first in _CONDITION
 
 
+def waits_for_previous(before: str, text: str) -> bool:
+    """Whether a part of a message needs the answer to the part before it.
+
+    ``before`` is the message up to the part: it ends with "وبعدين" / "then" for a sequence.
+    The part itself may start with "لو" or point back ("ده", "بتاعه").
+    """
+    return bool(re.search(rf"(?:{_SEQUENCE})\W*$", before.strip(), re.I)) or _points_back(text)
+
+
 def plan(message: str, role: Role) -> Plan | None:
     """The tasks of a compound message, or None when one agent can answer all of it."""
     if len(ALLOWED[role]) < 2:

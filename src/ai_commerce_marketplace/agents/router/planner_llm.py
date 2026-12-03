@@ -9,8 +9,10 @@ before the model was asked.
 - the agents are allowed for the role (a visitor has no Order Actions agent), at most three tasks
 - every number in a task is in the customer's message (the model cannot invent an order number)
 - the words of a task come from the message (the model must copy, not rewrite)
-- an Order Actions task is only accepted when the keyword rules also see an action in its words
-- a task can only wait for an earlier task
+- an Order Actions task is only accepted when its words hold an action (the keyword rules, or a
+  cancel / return stem such as "اكنسله")
+- a task can only wait for an earlier task; the waits the message itself shows ("وبعدين", "then",
+  "ده") are added whatever the model said, because models leave them out
 
 A task for an agent that already has one is joined to it, as the rules planner does.
 """
@@ -20,7 +22,14 @@ import re
 from dataclasses import dataclass
 
 from ai_commerce_marketplace.agents.router.classify import parse_label
-from ai_commerce_marketplace.agents.router.planner import MAX_TASKS, Plan, Task, plan, suspect
+from ai_commerce_marketplace.agents.router.planner import (
+    MAX_TASKS,
+    Plan,
+    Task,
+    plan,
+    suspect,
+    waits_for_previous,
+)
 from ai_commerce_marketplace.agents.router.rules import ALLOWED, Agent, Role, route
 from ai_commerce_marketplace.llm import LLMClient, LLMError, LLMResponse, Message
 from ai_commerce_marketplace.nlp.arabic import normalize_ar
@@ -42,6 +51,7 @@ Message: دورلي على لابتوب وبعدين قولي ضمانه كام
 Message: الشحن بكام للصعيد
 {"tasks":[{"agent":"support","text":"الشحن بكام للصعيد","after":[]}]}
 """
+_ACTION_STEMS = ("كنسل", "اكنسل", "الغي", "الغا", "ارجع", "cancel", "return")
 _SMALL = 0.6  # least share of a task's words that must come from the message
 
 
@@ -105,12 +115,23 @@ def parse(text: str, message: str, role: Role) -> Plan | None:
             return None
         if agent == "order_actions":
             decision = route(said, role, None)
-            if decision is None or decision.agent != "order_actions":
+            stems = any(w.startswith(_ACTION_STEMS) for w in normalize_ar(said).split())
+            if not stems and (decision is None or decision.agent != "order_actions"):
                 return None
         after = entry.get("after")
         refs = [n for n in after if isinstance(n, int)] if isinstance(after, list) else []
+        if items and _waits(said, message):
+            refs.append(len(items))  # the task before this one
         items.append((agent, said, refs))
     return _plan(items)
+
+
+def _waits(said: str, message: str) -> bool:
+    """Whether the message itself shows that this part needs the one before it."""
+    at = message.find(said)
+    if at < 0:
+        at = message.find(" ".join(said.split()[:2]))
+    return waits_for_previous(message[: max(at, 0)], said)
 
 
 def _plan(items: list[tuple[Agent, str, list[int]]]) -> Plan:
