@@ -1,14 +1,19 @@
 from decimal import Decimal
-from typing import Protocol
+from typing import Any, Protocol
 
 from ai_commerce_marketplace.adapters.models import (
     AdapterContext,
+    Brand,
+    Category,
     Customer,
     OrderDetail,
     OrderSummary,
+    ProductComparison,
     ProductDetail,
     ProductSummary,
+    ReviewsSummary,
 )
+from ai_commerce_marketplace.services.catalog import ProductSort
 
 
 class CommerceAdapter(Protocol):
@@ -26,8 +31,21 @@ class CommerceAdapter(Protocol):
         min_price: Decimal | None = None,
         max_price: Decimal | None = None,
         in_stock_only: bool = True,
+        sort: ProductSort = "newest",
+        sort_spec: str | None = None,
+        specs: dict[str, Any] | None = None,
         limit: int = 5,
     ) -> list[ProductSummary]: ...
+
+    def list_categories(self, ctx: AdapterContext) -> list[Category]: ...
+
+    def list_brands(self, ctx: AdapterContext) -> list[Brand]: ...
+
+    def compare_products(
+        self, ctx: AdapterContext, product_ids: list[int]
+    ) -> ProductComparison: ...
+
+    def get_reviews_summary(self, ctx: AdapterContext, product_id: int) -> ReviewsSummary: ...
 
     def get_product(self, ctx: AdapterContext, product_id: int) -> ProductDetail: ...
 

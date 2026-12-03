@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
@@ -14,17 +15,22 @@ from ai_commerce_marketplace.adapters.errors import (
 )
 from ai_commerce_marketplace.adapters.models import (
     AdapterContext,
+    Brand,
+    Category,
     Customer,
     OrderDetail,
     OrderLine,
     OrderSummary,
+    ProductComparison,
     ProductDetail,
     ProductSummary,
+    ReviewsSummary,
 )
 from ai_commerce_marketplace.core.exceptions import AppError, NotFoundError
 from ai_commerce_marketplace.database.models.user import User
-from ai_commerce_marketplace.services import catalog_details, catalog_search
+from ai_commerce_marketplace.services import catalog, catalog_details, catalog_search
 from ai_commerce_marketplace.services import orders as orders_svc
+from ai_commerce_marketplace.services.catalog import ProductSort
 
 
 def _translate[T](fn: Callable[[], T]) -> T:
@@ -62,6 +68,9 @@ class InternalMarketplaceAdapter:
         max_price: Decimal | None = None,
         in_stock_only: bool = True,
         limit: int = 5,
+        sort: ProductSort = "newest",
+        sort_spec: str | None = None,
+        specs: dict[str, Any] | None = None,
     ) -> list[ProductSummary]:
         cards = _translate(
             lambda: catalog_search.search_products(
@@ -73,6 +82,9 @@ class InternalMarketplaceAdapter:
                 max_price=max_price,
                 in_stock_only=in_stock_only,
                 limit=limit,
+                sort=sort,
+                sort_spec=sort_spec,
+                specs=specs,
             )
         )
         return [
@@ -90,8 +102,8 @@ class InternalMarketplaceAdapter:
             for c in cards
         ]
 
-    def get_product(self, ctx: AdapterContext, product_id: int) -> ProductDetail:
-        d = _translate(lambda: catalog_details.get_product(self._s, product_id))
+    @staticmethod
+    def _detail(d: Any) -> ProductDetail:
         return ProductDetail(
             id=d.id,
             title=d.title_ar,
@@ -109,6 +121,33 @@ class InternalMarketplaceAdapter:
             specs=d.specs,
             image_urls=d.image_urls,
         )
+
+    def get_product(self, ctx: AdapterContext, product_id: int) -> ProductDetail:
+        d = _translate(lambda: catalog_details.get_product(self._s, product_id))
+        return self._detail(d)
+
+    def list_categories(self, ctx: AdapterContext) -> list[Category]:
+        rows = _translate(lambda: catalog.list_categories(self._s))
+        return [
+            Category(slug=c.slug, name_ar=c.name_ar, name_en=c.name_en, spec_kind=c.spec_kind)
+            for c in rows
+        ]
+
+    def list_brands(self, ctx: AdapterContext) -> list[Brand]:
+        rows = _translate(lambda: catalog.list_brands(self._s))
+        return [Brand(slug=b.slug, name=b.name, name_ar=b.name_ar) for b in rows]
+
+    def compare_products(self, ctx: AdapterContext, product_ids: list[int]) -> ProductComparison:
+        r = _translate(lambda: catalog_details.compare_products(self._s, product_ids))
+        return ProductComparison(
+            products=[self._detail(p) for p in r["products"]],
+            spec_keys=r["spec_keys"],
+            missing_ids=r["missing_ids"],
+        )
+
+    def get_reviews_summary(self, ctx: AdapterContext, product_id: int) -> ReviewsSummary:
+        r = _translate(lambda: catalog_details.reviews_summary(self._s, product_id))
+        return ReviewsSummary(**r)
 
     def get_customer(self, ctx: AdapterContext) -> Customer:
         cid = _customer_id(ctx)
