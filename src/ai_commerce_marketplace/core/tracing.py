@@ -5,6 +5,10 @@ for each tool call. Langfuse measures the duration of each span itself.
 
 Tracing is on only when LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY are set (and the tests turn it
 off). When it is off, ``observation`` does nothing, so the code behaves the same either way.
+
+Prompts, tool arguments and replies hold customer data (names, addresses, phone numbers, order
+details). They are sent only when LANGFUSE_CAPTURE_CONTENT=true. Otherwise only names, timings,
+token counts, models and error flags leave the server.
 """
 
 from collections.abc import Iterator
@@ -21,6 +25,18 @@ class _Disabled:
 
     def update(self, **_: Any) -> None:
         return None
+
+
+class _Guarded:
+    """Wraps a live observation: without LANGFUSE_CAPTURE_CONTENT it drops the input and output."""
+
+    def __init__(self, obs: Any) -> None:
+        self._obs = obs
+
+    def update(self, **attrs: Any) -> Any:
+        if not settings.langfuse_capture_content:
+            attrs = {k: v for k, v in attrs.items() if k not in ("input", "output")}
+        return self._obs.update(**attrs)
 
 
 _client: Langfuse | None = None
@@ -53,5 +69,7 @@ def observation(
     if not enabled():
         yield _Disabled()
         return
+    if not settings.langfuse_capture_content:
+        attrs.pop("input", None)
     with _langfuse().start_as_current_observation(name=name, as_type=as_type, **attrs) as obs:
-        yield obs
+        yield _Guarded(obs)

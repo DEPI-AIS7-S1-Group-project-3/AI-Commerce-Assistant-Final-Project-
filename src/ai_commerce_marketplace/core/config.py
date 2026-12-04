@@ -57,6 +57,7 @@ class Settings(BaseSettings):
     langfuse_public_key: str | None = None
     langfuse_secret_key: str | None = None
     langfuse_host: str = "https://cloud.langfuse.com"
+    langfuse_capture_content: bool = False  # true also sends prompts, tool arguments and replies
 
     @model_validator(mode="after")
     def _check_chunk_overlap(self) -> "Settings":
