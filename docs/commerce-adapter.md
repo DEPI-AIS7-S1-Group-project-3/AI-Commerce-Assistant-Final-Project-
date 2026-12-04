@@ -1,17 +1,19 @@
 # Commerce Adapter
 
-Agents read store data only through a `CommerceAdapter`. The platform behind it (our own
-database today, Shopify or WooCommerce later) is hidden.
+Agents read store data through a `CommerceAdapter`. The platform behind it (our own database
+today, Shopify or WooCommerce later) is hidden. The adapter is read-only.
 
-## Operations (read-only)
+## Operations
 
-| Method | Returns | Notes |
-|---|---|---|
-| `search_products(ctx, query, category, brand, min_price, max_price, in_stock_only, limit)` | `list[ProductSummary]` | active products only |
-| `get_product(ctx, product_id)` | `ProductDetail` | `NotFound` if missing |
-| `get_customer(ctx)` | `Customer` | needs `ctx.customer_id` |
-| `list_orders(ctx, limit)` | `list[OrderSummary]` | the customer's own orders |
-| `get_order(ctx, order_id)` | `OrderDetail` | another customer's order is `NotFound` |
+| Method | Returns |
+|---|---|
+| `search_products(ctx, query, category, brand, min_price, max_price, in_stock_only, sort, sort_spec, specs, limit)` | `list[ProductSummary]` |
+| `get_product(ctx, product_id)` | `ProductDetail` |
+| `list_categories(ctx)` / `list_brands(ctx)` | `list[Category]` / `list[Brand]` |
+| `compare_products(ctx, product_ids)` | `ProductComparison` |
+| `get_reviews_summary(ctx, product_id)` | `ReviewsSummary` |
+| `get_customer(ctx)` | `Customer` (needs `customer_id`) |
+| `list_orders(ctx, limit)` / `get_order(ctx, order_id)` | the customer's own orders only |
 
 ## Context
 
@@ -23,15 +25,21 @@ for multi-tenancy.
 
 | Error | Meaning |
 |---|---|
-| `NotFound` | the item does not exist or is not yours |
+| `NotFound` | missing, or not yours |
 | `InvalidRequest` | bad input or login required (`code` says which) |
-| `AdapterUnavailable` | the platform could not be reached; safe to retry |
+| `AdapterUnavailable` | platform unreachable; safe to retry |
+
+## Using it in a tool
+
+`ToolContext.commerce()` returns the adapter. Tools map `AdapterError` to their own error
+format. `product_get` is the reference: see `agents/shopping/tools.py`. Tests pass a
+`FakeAdapter` (`tests/fakes_adapter.py`) so no database is needed.
 
 ## Writing a new adapter
 
-Implement the five methods and return the neutral models in `adapters/models.py`. Map every
-platform failure to the three errors above. Prices are `Decimal` in the store currency.
+Implement the methods, return the neutral models in `adapters/models.py`, and map every platform
+failure to the three errors above. Prices are `Decimal` in the store currency.
 
-## Not in the adapter (yet)
+## Not in the adapter yet
 
 Cancel and return (they need user confirmation) and seller analytics stay in their services.
