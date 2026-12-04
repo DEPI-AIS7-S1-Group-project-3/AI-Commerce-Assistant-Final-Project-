@@ -4,7 +4,7 @@ services:
     container_name: ai_commerce_db
     environment:
       POSTGRES_USER: app
-      POSTGRES_PASSWORD: app_dev_password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ai_commerce
     ports:
       - "5432:5432"
@@ -23,6 +23,23 @@ services:
       - "127.0.0.1:6333:6333" # no API key in development, so only this machine can reach it
     volumes:
       - qdrant_data:/qdrant/storage
+
+  app:
+    build: .
+    container_name: ai_commerce_app
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    # Inside Compose the services find each other by name, so these override the
+    # localhost values from .env.
+    environment:
+      DATABASE_URL: postgresql+psycopg://app:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/ai_commerce
+      QDRANT_URL: http://qdrant:6333
+    ports:
+      - "8000:8000"
 
 volumes:
   pgdata:
