@@ -2,6 +2,7 @@
 
 Tools: search_products and categories_brands_list (Person A); product_get, products_compare
 and reviews_summary_get (Person B). The LLM never passes customer_id; call_tool rejects it.
+product_get reads through the CommerceAdapter; the other tools still use the services.
 """
 
 from collections.abc import Callable
@@ -12,6 +13,10 @@ from typing import Any, Literal, get_args
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from ai_commerce_marketplace.adapters.base import CommerceAdapter
+from ai_commerce_marketplace.adapters.errors import AdapterError
+from ai_commerce_marketplace.adapters.internal import InternalMarketplaceAdapter
+from ai_commerce_marketplace.adapters.models import AdapterContext
 from ai_commerce_marketplace.core.exceptions import AppError
 from ai_commerce_marketplace.services import catalog, catalog_details, catalog_search
 
@@ -24,6 +29,10 @@ class ToolContext:
 
     session: Session
     customer_id: int | None = None  # None = anonymous visitor
+    adapter: CommerceAdapter | None = None  # None = internal adapter on `session`
+
+    def commerce(self) -> CommerceAdapter:
+        return self.adapter or InternalMarketplaceAdapter(self.session)
 
 
 class ToolInputError(ValueError):
@@ -42,6 +51,8 @@ def _jsonable(obj: Any) -> Any:
     """Turn Pydantic models and Decimals into plain JSON-safe values."""
     if isinstance(obj, BaseModel):
         return obj.model_dump(mode="json")
+    if isinstance(obj, Decimal):
+        return str(obj)
     if isinstance(obj, dict):
         return {k: _jsonable(v) for k, v in obj.items()}
     if isinstance(obj, list | tuple):
@@ -204,7 +215,32 @@ def product_get(ctx: ToolContext, product_id: int) -> dict[str, Any]:
     """
 
     def run() -> dict[str, Any]:
-        return {"product": catalog_details.get_product(ctx.session, _product_id(product_id))}
+        try:
+            d = ctx.commerce().get_product(
+                AdapterContext(customer_id=ctx.customer_id), _product_id(product_id)
+            )
+        except AdapterError as e:
+            raise AppError(e.message, code=e.code) from e
+        # Same JSON shape as before the adapter (title_ar, price_egp, ...).
+        return {
+            "product": {
+                "id": d.id,
+                "title_ar": d.title,
+                "brand": d.brand,
+                "category_slug": d.category_slug,
+                "price_egp": d.price,
+                "old_price_egp": d.old_price,
+                "rating_avg": d.rating_avg,
+                "rating_count": d.rating_count,
+                "in_stock": d.in_stock,
+                "description_ar": d.description,
+                "warranty_months": d.warranty_months,
+                "is_returnable": d.is_returnable,
+                "stock_qty": d.stock_qty,
+                "specs": d.specs,
+                "image_urls": d.image_urls,
+            }
+        }
 
     return _safe(run)
 
