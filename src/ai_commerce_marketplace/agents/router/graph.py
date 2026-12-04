@@ -47,6 +47,7 @@ from ai_commerce_marketplace.database.models.conversation import Conversation
 from ai_commerce_marketplace.database.models.seller import Seller
 from ai_commerce_marketplace.database.models.user import User
 from ai_commerce_marketplace.llm import LLMClient, Message
+from ai_commerce_marketplace.services.rerank import LLMReranker
 
 REJECTED = "Message must be 1 to 2000 characters"
 
@@ -101,7 +102,7 @@ def role_of(user: User | None) -> Role:
     return "seller" if user.role == "seller" else "customer"
 
 
-def _context(session: Session, user: User | None, agent: Agent) -> Any:
+def _context(session: Session, user: User | None, agent: Agent, llm: LLMClient) -> Any:
     """Build the agent's ToolContext from the authenticated user. Never from the model."""
     if agent == "seller":
         seller_id = (
@@ -112,7 +113,10 @@ def _context(session: Session, user: User | None, agent: Agent) -> Any:
     if agent == "order_actions":
         return oa_tools.ToolContext(session=session, customer_id=customer_id or -1)
     if agent == "support":
-        return support_tools.ToolContext(session=session, customer_id=customer_id)
+        reranker = LLMReranker(llm) if settings.rag_rerank else None
+        return support_tools.ToolContext(
+            session=session, customer_id=customer_id, reranker=reranker
+        )
     return shopping_tools.ToolContext(session=session, customer_id=customer_id)
 
 
@@ -207,7 +211,10 @@ def build_graph(
         return {"tasks": [planner.Task("t1", chosen, message)], "agent": chosen, "trace": trace}
 
     runner_ = TaskRunner(
-        llm=llm, now=now, tool_names=tool_names, make_context=lambda a: _context(session, user, a)
+        llm=llm,
+        now=now,
+        tool_names=tool_names,
+        make_context=lambda a: _context(session, user, a, llm),
     )
 
     def dispatch(state: State) -> State:

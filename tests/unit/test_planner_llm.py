@@ -146,7 +146,7 @@ def test_a_bare_label_still_chooses_the_agent():
     ("message", "expected"),
     [
         (MESSAGE, True),  # "ايه الفرق بين الموبايلين دول" is not a wording the rules know
-        ("show me a phone under 9000 then what is the return policy", True),
+        ("show me a phone under 9000 then what is the return policy", False),  # rules place it
         ("عايز موبايل وسعره كام", False),  # both parts shopping
         ("الشحن بكام والضمان كام سنة", False),  # both parts support
         ("الشحن بكام للصعيد", False),  # nothing to cut

@@ -71,6 +71,40 @@ Because of this, an empty result cannot be relied on to mean "the policies do no
 Support Agent is told that results are only the closest texts and may not answer the question;
 `support_eval` checks that it says so.
 
+## Reranking
+
+The first search ranks each passage alone, by closeness. With `RAG_RERANK=true` the Support
+Agent's `policy_search` takes the best `RAG_RERANK_CANDIDATES` (default 8) and an LLM reads the
+question next to them and puts the one that contains the answer first. A vector cannot do that:
+"can I return it after 20 days?" is close to every returns passage, and only one gives the
+number. The best `limit` are then returned as before.
+
+| | |
+|---|---|
+| Where | `services/rerank.py`, passed to `retrieval.search(reranker=...)` |
+| Default | off: it costs one LLM call per search, and two when the order's store documents are searched too (policies and documents are reranked apart) |
+| What it can do | change the **order** of passages the search already found. It cannot add, drop or edit one, so the store filter and the database check still decide what may be quoted |
+| If the model fails | quota, network or an unusable answer: the first order is kept and the search goes on (`SearchResult.reranked` is `False`) |
+| Passage text | comes from sellers' documents, so it is sent as data inside tags with an instruction to ignore anything written in it. The worst a hostile passage can do is move up inside a list it was already in |
+| Parallel tasks | the call is made inside the tool call, which holds the tool lock, so another agent's tool call waits for it |
+
+It uses the normal LLM chain (Gemini, Groq, OpenRouter) and needs no other key. The free-tier
+quota is the real cost: each rerank is one more call next to the agent's own 2 to 3.
+
+**Not measured yet.** On the policy questions below, `semantic` already puts the right section
+first for 97% of them, so there is little to gain there. Reranking is expected to help where
+the first search is weak: `hybrid`, and store documents with many similar passages. Measure it
+before turning it on:
+
+```bash
+uv run python -m scripts.retrieval_eval --rerank --delay 4
+```
+
+It adds `semantic+rerank` and `hybrid+rerank` and prints how many searches were really reranked.
+If that count is below the number of questions, the model failed on some and the score is partly
+the first order: run it again. Add questions from store documents (model numbers, several
+similar sections) before drawing conclusions from the policies alone.
+
 ## Evaluation
 
 ```bash

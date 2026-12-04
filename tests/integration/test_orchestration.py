@@ -280,3 +280,20 @@ def test_the_model_cannot_plan_a_cancellation_for_a_visitor(session):
     llm = AgentLLM({"planner": [say(bad)], "shopping": [say("أ")], "support": [say("ب")]})
     out = handle_chat(session, llm, None, message, planner_mode="hybrid")
     assert out.trace["route"]["by"] != "llm_planner"
+
+
+@pytest.mark.parametrize(("on", "expected"), [(True, True), (False, False)])
+def test_the_support_agent_gets_a_reranker_only_when_it_is_switched_on(
+    session, monkeypatch, on, expected
+):
+    from ai_commerce_marketplace.agents.router.graph import _context
+    from ai_commerce_marketplace.core.config import settings
+    from ai_commerce_marketplace.services.rerank import LLMReranker
+
+    monkeypatch.setattr(settings, "rag_rerank", on)
+    llm = FakeLLM()
+    support = _context(session, None, "support", llm)
+    assert isinstance(support.reranker, LLMReranker) is expected
+    if expected:
+        assert support.reranker.llm is llm
+    assert not hasattr(_context(session, None, "shopping", llm), "reranker")

@@ -35,6 +35,7 @@ from ai_commerce_marketplace.agents.common import (
 )
 from ai_commerce_marketplace.agents.support import citations
 from ai_commerce_marketplace.services import order_support, orders, policies, retrieval
+from ai_commerce_marketplace.services.rerank import Reranker
 
 MAX_QUERY_CHARS = 300
 POLICY_SLUGS = ("shipping", "returns", "warranty", "cancellation")
@@ -47,6 +48,7 @@ class ToolContext:
     session: Session
     customer_id: int | None = None  # None = visitor (policy questions only)
     now: datetime | None = None  # only tests/eval set this; production uses the real clock
+    reranker: Reranker | None = None  # set when RAG_RERANK is on (services/rerank.py)
 
 
 def _customer(ctx: ToolContext) -> int:
@@ -151,6 +153,7 @@ def policy_search(
             store_ids=[order.seller_id] if order else [],
             limit=clamp_limit(limit, 5),
             per_scope=True,
+            reranker=ctx.reranker,
         )
         sections = [_section(h) for h in found.hits if h.scope == "platform"]
         documents = [_document(h) for h in found.hits if h.scope == "store"]

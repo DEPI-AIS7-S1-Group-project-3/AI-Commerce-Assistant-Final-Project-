@@ -7,6 +7,7 @@ from scripts.retrieval_eval import (
     QUESTIONS_FILE,
     Answer,
     CachedQuestions,
+    Paced,
     score,
     threshold_advice,
 )
@@ -66,3 +67,23 @@ def test_a_question_is_embedded_once_and_rate_limits_are_waited_out():
     cached = CachedQuestions(Embedder(), sleep=waits.append)
     assert cached.embed_query("q") == cached.embed_query("q") == [1.0]
     assert (len(calls), len(waits), cached.model) == (2, 1, "m")
+
+
+def test_the_rerank_calls_are_paced_and_passed_through():
+    waits = []
+
+    class Inner:
+        def order(self, question, passages):
+            return [1, 0]
+
+    paced = Paced(Inner(), 4.0, sleep=waits.append)
+    assert paced.order("q", [("a", "x"), ("b", "y")]) == [1, 0]
+    assert paced.order("q", [("a", "x"), ("b", "y")]) == [1, 0]
+    assert waits == [4.0, 4.0]
+    assert Paced(Inner(), 0, sleep=waits.append).order("q", []) == [1, 0]
+    assert waits == [4.0, 4.0]  # no delay: no wait
+
+
+def test_an_answer_says_whether_it_was_really_reranked():
+    assert Answer(("a:1",)).reranked is False
+    assert Answer(("a:1",), reranked=True).reranked is True
