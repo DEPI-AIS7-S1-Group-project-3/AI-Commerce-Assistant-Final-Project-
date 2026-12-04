@@ -228,3 +228,85 @@ def test_fusion_rewards_agreement():
     scores = fuse([["a", "b", "c"], ["c", "a"]])
     assert sorted(scores, key=scores.get, reverse=True) == ["a", "c", "b"]
     assert fuse([]) == {}
+
+
+# ---- reranking (services/rerank.py): the order may change, the set may not ----
+class Reversing:
+    """A reranker that puts the candidates in the opposite order, and records what it saw."""
+
+    def __init__(self, answer=None):
+        self.seen = []
+        self.answer = answer
+
+    def order(self, question, passages):
+        self.seen.append(list(passages))
+        if self.answer is not None:
+            return self.answer
+        return list(reversed(range(len(passages))))
+
+
+def test_the_reranker_decides_the_order(session, stores):
+    plain = search(session, "شحن", limit=3)
+    result = search(session, "شحن", limit=3, reranker=Reversing())
+    assert result.reranked is True
+    assert cited(result) == list(reversed(cited(plain)))
+
+
+def test_the_reranker_sees_more_candidates_than_the_limit(session, stores):
+    reranker = Reversing()
+    result = search(session, "شحن", limit=1, reranker=reranker)
+    assert len(result.hits) == 1
+    assert len(reranker.seen[0]) == 3  # all three platform sections, for a limit of one
+    # reversed: the last candidate of the first search is now the answer
+    first_search = search(session, "شحن", limit=3)
+    assert cited(result) == [cited(first_search)[-1]]
+
+
+def test_a_reranker_cannot_add_or_drop_a_passage(session, stores):
+    without = search(session, "شحن", limit=10)
+    with_it = search(session, "شحن", limit=10, reranker=Reversing())
+    assert sorted(cited(with_it)) == sorted(cited(without))
+
+
+def test_no_answer_keeps_the_first_order(session, stores):
+    class Silent:
+        def order(self, question, passages):
+            return None
+
+    result = search(session, "شحن", limit=3, reranker=Silent())
+    assert result.reranked is False
+    assert cited(result) == cited(search(session, "شحن", limit=3))
+
+
+@pytest.mark.parametrize("bad", [[0, 0, 1], [0, 1], [0, 1, 2, 3], [-1, 0, 1]])
+def test_an_answer_that_is_not_an_order_is_ignored(session, stores, bad):
+    result = search(session, "شحن", limit=3, reranker=Reversing(answer=bad))
+    assert result.reranked is False
+    assert cited(result) == cited(search(session, "شحن", limit=3))
+
+
+def test_policies_and_store_documents_are_reranked_apart(session, stores):
+    """One kind cannot be moved into the other's list, so a document cannot outrank a policy."""
+    first, _ = stores
+    reranker = Reversing()
+    result = search(session, "warranty", store_ids=[first.id], per_scope=True, reranker=reranker)
+    scopes = [h.scope for h in result.hits]
+    assert scopes == sorted(scopes, key=["platform", "store"].index)  # policies still first
+    assert len(reranker.seen) <= 2
+    assert {h.store_id for h in result.hits if h.scope == "store"} <= {first.id}
+
+
+def test_the_reranker_only_sees_what_the_store_filter_allows(session, stores):
+    first, second = stores
+    reranker = Reversing()
+    search(session, "warranty", store_ids=[first.id], reranker=reranker)
+    seen = " ".join(text for passages in reranker.seen for _, text in passages)
+    assert "two years" in seen and "six months" not in seen
+
+
+def test_without_an_index_the_old_search_answers_and_nothing_is_reranked(session, monkeypatch):
+    monkeypatch.setattr(indexing, "get_indexer", lambda: None)
+    reranker = Reversing()
+    result = search(session, "شحن", reranker=reranker)
+    assert (result.mode, result.reranked) == (retrieval.FALLBACK, False)
+    assert reranker.seen == []
