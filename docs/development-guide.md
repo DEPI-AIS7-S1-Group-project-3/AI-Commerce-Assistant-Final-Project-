@@ -41,6 +41,8 @@ Settings are read from environment variables or `.env` (see `.env.example`):
 | `QDRANT_COLLECTION` | collection name prefix | `knowledge` |
 | `EMBEDDING_MODEL` / `EMBEDDING_DIMENSIONS` | Gemini embedding model and vector size | `gemini-embedding-2` / `768` |
 | `RAG_MIN_SIMILARITY` | ignore passages less similar than this ([rag-retrieval.md](rag-retrieval.md)) | `0` |
+| `RAG_RERANK` | the LLM reorders the best passages before the Support Agent reads them ([rag-retrieval.md](rag-retrieval.md#reranking)) | `false` |
+| `RAG_RERANK_CANDIDATES` | how many passages it reorders | `8` |
 
 Never commit a real `.env` or a real secret. All data in this project is synthetic.
 
