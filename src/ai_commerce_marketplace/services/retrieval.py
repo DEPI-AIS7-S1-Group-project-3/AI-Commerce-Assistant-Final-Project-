@@ -36,6 +36,7 @@ from ai_commerce_marketplace.rag.vector_store import (
 )
 from ai_commerce_marketplace.services import indexing
 from ai_commerce_marketplace.services.policy_search import index_terms, search_policies
+from ai_commerce_marketplace.services.rerank import Reranker
 
 logger = logging.getLogger(__name__)
 
@@ -84,6 +85,7 @@ class SearchResult:
     hits: tuple[Hit, ...]
     mode: str  # what actually ran
     degraded: bool = False  # something was unavailable, so less than requested ran
+    reranked: bool = False  # the LLM reordered the candidates (services/rerank.py)
 
 
 def fuse(rankings: Sequence[Sequence[str]]) -> dict[str, float]:
@@ -191,6 +193,18 @@ def _rank(
     return [_hit(current[key], scores[key], similarity.get(key)) for key in best]
 
 
+def _reranked(
+    reranker: Reranker | None, question: str, hits: list[Hit], limit: int
+) -> tuple[list[Hit], bool]:
+    """The first ``limit`` of the hits after the reranker's order; unchanged if it has none."""
+    if reranker is None or len(hits) < 2:
+        return hits[:limit], False
+    order = reranker.order(question, [(h.section_title or h.source, h.content) for h in hits])
+    if order is None or sorted(order) != list(range(len(hits))):
+        return hits[:limit], False
+    return [hits[i] for i in order][:limit], True
+
+
 def search(
     session: Session,
     question: str,
@@ -199,12 +213,17 @@ def search(
     limit: int = 5,
     mode: SearchMode = SearchMode.SEMANTIC,
     per_scope: bool = False,
+    reranker: Reranker | None = None,
 ) -> SearchResult:
     """The best passages for a question, best first.
 
     With ``per_scope`` the marketplace policies and the store documents are ranked separately
     and each gets up to ``limit`` results, policies first. A long store document then cannot
     push the platform rule out of the results.
+
+    With a ``reranker`` the search takes more candidates than ``limit``, the reranker puts them
+    in its order, and the first ``limit`` are returned. It can only reorder what the search
+    found.
     """
     question = question.strip()[:MAX_QUESTION_CHARS]
     limit = max(1, min(limit, MAX_RESULTS))
@@ -221,13 +240,16 @@ def search(
         filters = [visible_to(), documents_of(store_ids)]
     else:
         filters = [visible_to(store_ids)]
+    pool = max(limit, settings.rag_rerank_candidates) if reranker else limit
+    hits: list[Hit] = []
+    reranked = False
     try:
-        hits = [
-            hit
-            for flt in filters
-            for hit in _rank(session, indexer, question, vector, used, flt, store_ids, limit)
-        ]
+        for flt in filters:
+            ranked = _rank(session, indexer, question, vector, used, flt, store_ids, pool)
+            chosen, did = _reranked(reranker, question, ranked, limit)
+            hits += chosen
+            reranked = reranked or did
     except _INDEX_ERRORS:
         logger.exception("The vector index is unavailable: using the policy keyword search")
         return _fallback(session, question, limit)
-    return SearchResult(tuple(hits), used, degraded)
+    return SearchResult(tuple(hits), used, degraded, reranked)

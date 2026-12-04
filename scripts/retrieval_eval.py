@@ -2,8 +2,13 @@
 
     uv run python -m scripts.retrieval_eval           # summary
     uv run python -m scripts.retrieval_eval --misses  # also every question that missed
+    uv run python -m scripts.retrieval_eval --rerank --delay 4   # also semantic/hybrid + LLM rerank
 
 Needs a seeded database, Qdrant and GEMINI_API_KEY. It brings the index up to date first.
+``--rerank`` also needs an LLM key (one call per question and method, 76 in all): it adds
+``semantic+rerank`` and ``hybrid+rerank``, where the LLM reorders the 8 best passages
+(services/rerank.py). A search where the model failed keeps its first order, and the count of
+searches that were really reranked is printed, so a partly failed run cannot pass as a full one.
 
 Methods: ``current`` is the Support Agent's keyword search; ``keyword``, ``semantic`` and
 ``hybrid`` run on the vector index. hit@1 and hit@3: a right section is first, or in the first
@@ -26,10 +31,12 @@ from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedR
 from sqlalchemy.orm import Session
 
 from ai_commerce_marketplace.database.session import SessionLocal
+from ai_commerce_marketplace.llm import get_llm_client
 from ai_commerce_marketplace.llm.errors import LLMError, RateLimitError
 from ai_commerce_marketplace.rag.embeddings import Embedder
 from ai_commerce_marketplace.services import indexing, retrieval
 from ai_commerce_marketplace.services.policy_search import search_policies
+from ai_commerce_marketplace.services.rerank import LLMReranker, Passage, Reranker
 
 QUESTIONS_FILE = (
     Path(__file__).resolve().parents[1]
@@ -43,6 +50,7 @@ RATE_LIMIT_WAIT_S = 30.0
 class Answer:
     sections: tuple[str, ...]  # "slug:number", best first
     top_similarity: float | None = None
+    reranked: bool = False  # the LLM really reordered this result
 
 
 @dataclass(frozen=True)
@@ -131,8 +139,25 @@ def current_search(session: Session, question: str) -> Answer:
     return Answer(tuple(f"{h.doc.slug}:{h.doc.no}" for h in hits))
 
 
-def index_search(session: Session, question: str, mode: retrieval.SearchMode) -> Answer:
-    result = retrieval.search(session, question, limit=DEPTH, mode=mode)
+class Paced:
+    """A reranker that waits between calls, for a free-tier quota."""
+
+    def __init__(self, inner: Reranker, delay: float, sleep: Callable[[float], None] = time.sleep):
+        self.inner, self.delay, self._sleep = inner, delay, sleep
+
+    def order(self, question: str, passages: Sequence[Passage]) -> list[int] | None:
+        if self.delay:
+            self._sleep(self.delay)
+        return self.inner.order(question, passages)
+
+
+def index_search(
+    session: Session,
+    question: str,
+    mode: retrieval.SearchMode,
+    reranker: Reranker | None = None,
+) -> Answer:
+    result = retrieval.search(session, question, limit=DEPTH, mode=mode, reranker=reranker)
     if result.degraded:
         # Scores of a fallback under this method's name would be false.
         raise RuntimeError(f"{mode} search was degraded ({result.mode}); see the log above")
@@ -140,12 +165,15 @@ def index_search(session: Session, question: str, mode: retrieval.SearchMode) ->
     return Answer(
         tuple(f"{h.source}:{h.section_no}" for h in result.hits),
         max(similarities, default=None),
+        result.reranked,
     )
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--misses", action="store_true", help="list the questions that missed")
+    parser.add_argument("--rerank", action="store_true", help="also run the LLM reranker")
+    parser.add_argument("--delay", type=float, default=0.0, help="seconds between rerank calls")
     args = parser.parse_args()
     questions = json.loads(QUESTIONS_FILE.read_text(encoding="utf-8"))
 
@@ -164,6 +192,12 @@ def main() -> int:
                 results[mode.value] = [
                     index_search(session, q["question"], mode) for q in questions
                 ]
+            if args.rerank:
+                reranker = Paced(LLMReranker(get_llm_client()), args.delay)
+                for mode in (retrieval.SearchMode.SEMANTIC, retrieval.SearchMode.HYBRID):
+                    results[f"{mode.value}+rerank"] = [
+                        index_search(session, q["question"], mode, reranker) for q in questions
+                    ]
     except (LLMError, ResponseHandlingException, UnexpectedResponse, RuntimeError) as e:
         print(f"Evaluation stopped: {e}", file=sys.stderr)
         return 1
@@ -171,12 +205,16 @@ def main() -> int:
     answerable = sum(bool(q["expected"]) for q in questions)
     unanswerable = len(questions) - answerable
     print(f"{answerable} answerable questions, {unanswerable} with no answer in the policies")
-    print(f"{'method':<10} {'hit@1':>6} {'hit@3':>6} {'MRR':>6}  empty when no answer")
+    print(f"{'method':<16} {'hit@1':>6} {'hit@3':>6} {'MRR':>6}  empty when no answer")
     for name, answers in results.items():
         s = score(questions, answers)
+        note = ""
+        if name.endswith("+rerank"):
+            done = sum(a.reranked for a in answers)
+            note = f"  reranked {done}/{len(answers)}"
         print(
-            f"{name:<10} {s.hit1:>6.0%} {s.hit3:>6.0%} {s.mrr:>6.2f}  "
-            f"{s.empty_when_unanswerable}/{unanswerable}"
+            f"{name:<16} {s.hit1:>6.0%} {s.hit3:>6.0%} {s.mrr:>6.2f}  "
+            f"{s.empty_when_unanswerable}/{unanswerable}{note}"
         )
     print()
     print(threshold_advice(questions, results["semantic"]))
