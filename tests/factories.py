@@ -16,6 +16,7 @@ from ai_commerce_marketplace.database.models import (
     Seller,
     User,
 )
+from ai_commerce_marketplace.services.return_policy import window_for_seller
 
 _counter = itertools.count(1)
 
@@ -94,6 +95,10 @@ def make_address(session, user, **kw):
 def make_order(session, **kw):
     customer_id = kw.pop("customer_id", None) or make_user(session).id
     seller_id = kw.pop("seller_id", None) or make_seller(session).id
+    if (
+        "return_window_days" not in kw
+    ):  # like checkout: the seller's setting when the order is placed
+        kw["return_window_days"] = window_for_seller(session, seller_id).days
     data = dict(
         checkout_group_id=uuid.uuid4(),
         customer_id=customer_id,
