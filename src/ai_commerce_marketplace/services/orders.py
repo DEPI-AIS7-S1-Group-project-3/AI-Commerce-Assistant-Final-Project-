@@ -25,7 +25,7 @@ from ai_commerce_marketplace.services.order_rules import (
     check_return_eligibility,
     return_deadline,
 )
-from ai_commerce_marketplace.services.return_policy import window_for_seller
+from ai_commerce_marketplace.services.return_policy import window_for_order
 
 # Same set as services/order_actions.ACTIVE_RETURN (an item can have one active return).
 ACTIVE_RETURN = (ReturnStatus.REQUESTED, ReturnStatus.APPROVED, ReturnStatus.RECEIVED)
@@ -42,7 +42,7 @@ def order_fields(
     now = now or datetime.now(UTC)
     seller_name = session.scalar(select(Seller.store_name).where(Seller.id == order.seller_id))
 
-    window = window_for_seller(session, order.seller_id)
+    window = window_for_order(order)
 
     returnable: dict[int, bool] = {}
     latest_return: dict[int, str] = {}
