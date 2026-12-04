@@ -30,6 +30,7 @@ _ACTION = (
     "الغاء",
     "الغيلي",
     "كنسل",
+    "اكنسل",
     "cancel",
     "ارجع",
     "ارجعلي",
@@ -79,6 +80,7 @@ _SUPPORT = (
     "warranty",
     "shipping",
     "delivery",
+    "deliver",
     "track",
     "refund",
     "order",
@@ -118,6 +120,8 @@ _SHOPPING = (
     "تقييمات",
     "مواصفات",
     "اشتري",
+    "فرق",
+    "تابلت",
     "ميزانيه",
     "buy",
     "cheapest",
@@ -126,6 +130,8 @@ _SHOPPING = (
     "price",
     "phone",
     "laptop",
+    "show",
+    "under",
 )
 # Words that make a message a rules question even when it also contains an action word.
 _POLICY = ("سياسه", "شروط", "ينفع", "ممكن", "policy", "مده", "ازاي", "امتي", "كام يوم")
@@ -151,6 +157,8 @@ def _words(text: str) -> list[str]:
 
 _PREFIXES = ("وال", "بال", "لل", "ال")
 _WEAK_SHOPPING = {"بكام", "سعر", "تقييم", "تقييمات", "جنيه"}
+# Request words: "عايز" says the customer wants something, not what it is.
+_REQUEST = {"عايز", "عاوز"}
 # Product names say what the question is about, not what the customer wants to do.
 _NOUNS = {
     "موبايل",
@@ -209,6 +217,8 @@ def route(message: str, role: Role, last_agent: Agent | None = None) -> Decision
     support = _hit(text, tokens, _SUPPORT)
     shopping = _hit(text, tokens, _SHOPPING)
     policy = _hit(text, tokens, _POLICY)
+    if action and set(shopping) <= _REQUEST:
+        shopping = []  # "عايز اكنسله": the request word alone is not a shopping signal
     if support and set(shopping) <= _WEAK_SHOPPING:
         shopping = []  # "الشحن بكام" is about shipping, not about a product
     if _RULE_WORDS & set(support) and set(shopping) <= _WEAK_SHOPPING | _NOUNS:
