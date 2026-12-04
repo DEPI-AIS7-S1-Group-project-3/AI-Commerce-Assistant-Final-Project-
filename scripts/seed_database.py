@@ -36,6 +36,7 @@ from ai_commerce_marketplace.database.models import (
 from ai_commerce_marketplace.database.session import SessionLocal
 from ai_commerce_marketplace.nlp.arabic import build_search_text
 from ai_commerce_marketplace.schemas.specs import validate_specs
+from ai_commerce_marketplace.services.return_policy import PLATFORM_MIN_RETURN_DAYS
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data" / "raw"
 DEMO_PASSWORD = "Demo@12345"  # للتطوير فقط، موثّق في الـ README
@@ -190,6 +191,7 @@ def seed_orders(session, ctx: _Ctx) -> None:
             "payment_method": o["payment_method"],
             "payment_status": o["payment_status"],
             "shipping_address": o["shipping_address"],
+            "return_window_days": PLATFORM_MIN_RETURN_DAYS,  # seed sellers set no window
             "subtotal_egp": _money(o["subtotal_egp"]),
             "shipping_fee_egp": _money(o["shipping_fee_egp"]),
             "total_egp": _money(o["total_egp"]),
