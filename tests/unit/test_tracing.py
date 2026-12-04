@@ -67,3 +67,20 @@ def test_tracing_needs_both_keys(monkeypatch):
 
     monkeypatch.setattr(settings, "langfuse_secret_key", "sk-test")
     assert tracing.enabled() is True
+
+
+def test_shutdown_sends_the_queued_traces(monkeypatch):
+    sent = []
+
+    class FakeClient:
+        def shutdown(self):
+            sent.append("shutdown")
+
+    monkeypatch.setattr(tracing, "_client", FakeClient())
+    tracing.shutdown()
+    assert sent == ["shutdown"]
+
+
+def test_shutdown_does_nothing_without_a_client(monkeypatch):
+    monkeypatch.setattr(tracing, "_client", None)
+    tracing.shutdown()  # must not raise

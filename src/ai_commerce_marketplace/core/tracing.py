@@ -11,13 +11,16 @@ details). They are sent only when LANGFUSE_CAPTURE_CONTENT=true. Otherwise only 
 token counts, models and error flags leave the server.
 """
 
+import atexit
+import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any, Literal
-
-from langfuse import Langfuse
+from typing import TYPE_CHECKING, Any, Literal
 
 from ai_commerce_marketplace.core.config import settings
+
+if TYPE_CHECKING:  # the SDK is imported only when tracing is on, so it stays out of the import path
+    from langfuse import Langfuse
 
 
 class _Disabled:
@@ -39,7 +42,8 @@ class _Guarded:
         return self._obs.update(**attrs)
 
 
-_client: Langfuse | None = None
+_client: "Langfuse | None" = None
+_client_lock = threading.Lock()
 
 
 def enabled() -> bool:
@@ -48,15 +52,28 @@ def enabled() -> bool:
     )
 
 
-def _langfuse() -> Langfuse:
+def _langfuse() -> "Langfuse":
+    """The one shared client. Parallel tasks of a turn may ask for it at the same time."""
     global _client
     if _client is None:
-        _client = Langfuse(
-            public_key=settings.langfuse_public_key,
-            secret_key=settings.langfuse_secret_key,
-            host=settings.langfuse_host,
-        )
+        with _client_lock:
+            if _client is None:
+                from langfuse import Langfuse
+
+                _client = Langfuse(
+                    public_key=settings.langfuse_public_key,
+                    secret_key=settings.langfuse_secret_key,
+                    host=settings.langfuse_host,
+                )
+                # Langfuse sends in the background: send what is queued when the process exits.
+                atexit.register(shutdown)
     return _client
+
+
+def shutdown() -> None:
+    """Send the queued traces and stop the background sender. Safe to call when tracing is off."""
+    if _client is not None:
+        _client.shutdown()
 
 
 @contextmanager
