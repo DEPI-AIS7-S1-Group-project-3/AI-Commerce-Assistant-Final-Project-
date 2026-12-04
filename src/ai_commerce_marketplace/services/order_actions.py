@@ -20,7 +20,7 @@ from ai_commerce_marketplace.services.order_rules import (
     check_return_eligibility,
 )
 from ai_commerce_marketplace.services.order_state import change_status
-from ai_commerce_marketplace.services.return_policy import window_for_seller
+from ai_commerce_marketplace.services.return_policy import window_for_order
 
 ACTIVE_RETURN = (ReturnStatus.REQUESTED, ReturnStatus.APPROVED, ReturnStatus.RECEIVED)
 
@@ -67,7 +67,7 @@ def _return_verdict(
         bool(product and product.is_returnable),
         has_active,
         now,
-        window_for_seller(session, order.seller_id),
+        window_for_order(order),
     )
     if verdict.allowed and not 1 <= qty <= item.qty:
         return Eligibility(False, "invalid_qty", f"Quantity must be between 1 and {item.qty}")
