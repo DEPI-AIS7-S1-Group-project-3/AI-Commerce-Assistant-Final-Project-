@@ -29,6 +29,23 @@ The last moment is delivery time plus the window; it is accepted, anything later
 Only this structured setting counts. A return policy a seller uploads as a file
 ([rag-ingestion.md](rag-ingestion.md)) never changes eligibility.
 
+## Saved at checkout
+
+The window is copied onto the order when it is placed (`orders.return_window_days`, the
+effective value: never below 14). From then on it is what the customer was promised:
+
+| The seller later... | Orders already placed | New orders |
+|---|---|---|
+| shortens 30 to 14 (or resets) | keep 30 | get 14 |
+| extends 14 to 60 | keep 14 | get 60 |
+
+Every path reads the saved value (`window_for_order`): the website, `POST .../return`, the Order
+Actions Agent (check, proposal and the re-check after "yes") and the Support Agent. The platform
+minimum is still applied as a floor when the value is read.
+
+Orders placed before this change had no saved window. The migration filled them with the
+seller's setting at that moment (never below 14); that is the best that can be known.
+
 ## Where it applies
 
 The same resolved window is used by the website (`can_return`), `POST .../return`, the Order
@@ -47,9 +64,10 @@ A value below 14 is saved and reported as `seller_below_minimum`; it has no effe
 
 ## Known limits
 
-- The seller's **current** setting applies to every order, including earlier ones. A seller
-  who shortens an extended window (30 to 14) also shortens it for orders already placed.
-  Saving the window on the order at checkout would fix this.
+- Orders placed before the snapshot migration carry the seller's setting from the day of the
+  migration, not from the day they were bought.
+- The platform minimum is a floor on every order: if the platform raises it, orders saved with
+  less get the new minimum.
 - The platform policy text describes the 14-day minimum only.
 - Only the window length is configurable: other seller conditions (free return shipping,
   accepting non-returnable products) are not modelled.

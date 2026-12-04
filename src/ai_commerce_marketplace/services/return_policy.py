@@ -10,6 +10,11 @@ Three kinds of rules:
 The other conditions of a return (delivered, returnable product, no open return, quantity)
 are platform rules in ``order_rules`` and are not configurable by a seller.
 
+**Fixed at checkout.** The window is copied onto the order when it is placed
+(``orders.return_window_days``), so a seller who changes the setting later changes the orders
+placed after that, never the ones already placed. The platform minimum still applies to every
+order as a floor.
+
 Only this structured setting is used. Text a seller writes or uploads never changes whether
 a return is allowed, and no model takes part in the decision.
 """
@@ -21,6 +26,7 @@ from typing import Literal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ai_commerce_marketplace.database.models.order import Order
 from ai_commerce_marketplace.database.models.seller import Seller
 
 PLATFORM_MIN_RETURN_DAYS = 14  # mandatory: the number written in the returns policy
@@ -80,7 +86,15 @@ def resolve_return_window(seller_days: object = None) -> ReturnWindow:
     return ReturnWindow(minimum, rule, seller_days)
 
 
+def window_for_order(order: Order) -> ReturnWindow:
+    """The window of an order: the one saved on it at checkout."""
+    return resolve_return_window(order.return_window_days)
+
+
 def window_for_seller(session: Session, seller_id: int) -> ReturnWindow:
-    """The window for orders sold by this seller, read from the seller's current setting."""
+    """The window a new order from this seller gets: the seller's setting right now.
+
+    Used at checkout, which saves the result on the order; not for an order already placed.
+    """
     declared = session.scalar(select(Seller.return_window_days).where(Seller.id == seller_id))
     return resolve_return_window(declared)

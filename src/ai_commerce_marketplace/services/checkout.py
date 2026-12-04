@@ -22,6 +22,7 @@ from ai_commerce_marketplace.database.models.order import (
 from ai_commerce_marketplace.database.models.user import Address
 from ai_commerce_marketplace.schemas.order import CheckoutOut, OrderOut
 from ai_commerce_marketplace.services.orders import order_fields
+from ai_commerce_marketplace.services.return_policy import window_for_seller
 
 # Shipping rule (documented in docs/): flat fee per order, free above a threshold.
 SHIPPING_FEE_EGP = Decimal("60.00")
@@ -132,6 +133,7 @@ def _checkout(
             payment_method=payment_method,
             payment_status=PaymentStatus.PAID if paid else PaymentStatus.PENDING,
             shipping_address=_address_snapshot(addr),
+            return_window_days=window_for_seller(session, seller_id).days,
             subtotal_egp=subtotal,
             shipping_fee_egp=fee,
             total_egp=subtotal + fee,

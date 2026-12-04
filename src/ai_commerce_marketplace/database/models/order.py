@@ -45,6 +45,9 @@ class Order(Base):
     payment_method: Mapped[str] = mapped_column(Text)
     payment_status: Mapped[str] = mapped_column(Text, server_default=text("'pending'"))
     shipping_address: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # The return window the customer was promised at checkout (services/return_policy.py). A later
+    # change of the seller's setting does not touch it.
+    return_window_days: Mapped[int]
     subtotal_egp: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     shipping_fee_egp: Mapped[Decimal] = mapped_column(Numeric(12, 2), server_default=text("0"))
     total_egp: Mapped[Decimal] = mapped_column(Numeric(12, 2))
@@ -59,6 +62,7 @@ class Order(Base):
         CheckConstraint(enum_check("status", OrderStatus), name="status"),
         CheckConstraint(enum_check("payment_method", PaymentMethod), name="payment_method"),
         CheckConstraint(enum_check("payment_status", PaymentStatus), name="payment_status"),
+        CheckConstraint("return_window_days BETWEEN 1 AND 365", name="return_window_range"),
         CheckConstraint("subtotal_egp >= 0", name="subtotal_non_negative"),
         CheckConstraint("shipping_fee_egp >= 0", name="shipping_fee_non_negative"),
         CheckConstraint("total_egp = subtotal_egp + shipping_fee_egp", name="total"),

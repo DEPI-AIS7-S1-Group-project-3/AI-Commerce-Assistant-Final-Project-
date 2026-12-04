@@ -331,6 +331,7 @@ def test_new_order_after_seed_gets_a_fresh_id(seeded):
             seller_id=seller,
             payment_method="cod",
             shipping_address={"city": "x"},
+            return_window_days=14,
             subtotal_egp=100,
             shipping_fee_egp=60,
             total_egp=160,

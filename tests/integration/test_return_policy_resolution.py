@@ -100,16 +100,56 @@ def test_confirmed_return_is_filed(session, seller_days, days_ago):
     assert len(session.scalars(select(Return)).all()) == 1
 
 
-def test_the_action_rechecks_when_the_seller_changes_the_window_before_the_yes(session):
+def test_a_window_the_seller_shortens_before_the_yes_does_not_cancel_the_promise(session):
+    """The order was placed with 30 days: the seller's later change does not touch it."""
     customer, seller, order, item = delivered_order(session, 20, 30)
     ctx = order_tools.ToolContext(session=session, customer_id=customer.id, now=NOW)
     args = {"order_id": order.id, "order_item_id": item.id, "reason_code": "changed_mind"}
     pending = order_tools.call_tool(ctx, "request_return", args)["pending_action"]
     seller.return_window_days = None
     session.commit()
-    result = order_tools.execute_confirmed(ctx, pending)
-    assert (result["ok"], result["error"]) == (False, "window_expired")
-    assert session.scalars(select(Return)).all() == []
+    assert order_tools.execute_confirmed(ctx, pending)["done"] is True
+    assert len(session.scalars(select(Return)).all()) == 1
+
+
+def test_the_window_is_saved_on_the_order_when_it_is_placed(session):
+    seller = f.make_seller(session, return_window_days=30)
+    assert f.make_order(session, seller_id=seller.id).return_window_days == 30
+    assert f.make_order(session, seller_id=f.make_seller(session).id).return_window_days == 14
+    below = f.make_seller(session, return_window_days=7)
+    assert f.make_order(session, seller_id=below.id).return_window_days == 14  # never below
+
+
+@pytest.mark.parametrize(
+    ("placed_with", "changed_to", "days_ago", "allowed"),
+    [
+        (30, None, 20, True),  # the seller shortens it later: this order keeps 30
+        (30, 14, 20, True),
+        (14, 60, 20, False),  # the seller extends it later: this order does not get it
+    ],
+)
+def test_a_later_change_of_the_seller_does_not_change_an_order_already_placed(
+    session, placed_with, changed_to, days_ago, allowed
+):
+    customer, seller, order, item = delivered_order(
+        session, days_ago, None if placed_with == 14 else placed_with
+    )
+    seller.return_window_days = changed_to
+    session.commit()
+    verdict = actions.get_return_eligibility(session, customer.id, order.id, item.id, now=NOW)
+    assert verdict.allowed is allowed
+    view = orders.get_order(session, customer.id, order.id, NOW)
+    assert view.return_window_days == placed_with
+    assert view.items[0].can_return is allowed
+
+
+def test_a_new_order_gets_the_window_the_seller_has_now(session):
+    seller = f.make_seller(session, return_window_days=30)
+    old = f.make_order(session, seller_id=seller.id)
+    seller.return_window_days = 45
+    session.commit()
+    new = f.make_order(session, seller_id=seller.id)
+    assert (old.return_window_days, new.return_window_days) == (30, 45)
 
 
 def test_website_endpoint_uses_the_resolved_window(session, client):
