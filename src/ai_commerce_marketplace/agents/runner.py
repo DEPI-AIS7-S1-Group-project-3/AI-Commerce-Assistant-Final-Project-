@@ -29,6 +29,7 @@ from typing import Any, Literal
 
 from ai_commerce_marketplace.agents.common import ToolRegistry
 from ai_commerce_marketplace.agents.tool_specs import tool_specs
+from ai_commerce_marketplace.core import tracing
 from ai_commerce_marketplace.llm import LLMClient, LLMResponse, Message, ToolCall, Usage
 
 MAX_ROUNDS = 5
@@ -121,7 +122,21 @@ def run_agent(
         )
 
     for rounds in range(1, max_rounds + 1):
-        last = llm.chat(messages, specs, temperature=temperature, max_tokens=max_tokens)
+        prompt = [{"role": m.role, "content": m.content} for m in messages]
+        with tracing.observation("model_call", as_type="generation", input=prompt) as gen:
+            last = llm.chat(messages, specs, temperature=temperature, max_tokens=max_tokens)
+            gen.update(
+                model=last.model,
+                output=last.text or [c.name for c in last.tool_calls],
+                usage_details={
+                    "input": last.usage.input_tokens,
+                    "output": last.usage.output_tokens,
+                },
+                metadata={
+                    "provider": last.provider,
+                    "failed_providers": list(last.failed_providers),
+                },
+            )
         tokens_in += last.usage.input_tokens
         tokens_out += last.usage.output_tokens
         failed.extend(last.failed_providers)
@@ -141,7 +156,12 @@ def run_agent(
             began = time.monotonic()
             # Some models send null for an optional argument: treat it as "not given".
             args = {k: v for k, v in call.arguments.items() if v is not None}
-            result = agent.call_tool(ctx, call.name, args)
+            with tracing.observation(f"tool:{call.name}", as_type="tool", input=args) as tool_obs:
+                result = agent.call_tool(ctx, call.name, args)
+                tool_obs.update(
+                    output={"ok": bool(result.get("ok")), "error": result.get("error")},
+                    level="WARNING" if result.get("error") else None,
+                )
             trace.append(
                 ToolTrace(
                     tool=call.name,
