@@ -123,7 +123,8 @@ The store comes from the token. Error codes and limits: [rag-ingestion.md](rag-i
 
 Orders include `return_window_days`, `return_window_source` and `return_deadline` (null until
 delivered). A seller reads and sets their window with `GET` / `PUT /seller/return-policy`
-(`{"return_window_days": 30}`, `null` resets). Rules: [return-policy.md](return-policy.md).
+(`{"return_window_days": 30}`, `null` resets). The window is saved on the order at checkout:
+changing it affects new orders only. Rules: [return-policy.md](return-policy.md).
 
 ## Health
 
