@@ -189,7 +189,7 @@ src/ai_commerce_marketplace/
   agents/        runner, catalog, tool_specs, shopping/ support/ order_actions/ seller/, router/ (LangGraph)
   llm/           provider-neutral LLM client: Gemini, Groq, OpenRouter, fallback and cooldown
 frontend/        React + Vite app (store and assistant)
-scripts/         seed, demo_reset, demo_run, router_eval, chat_smoke, llm_probe, index_knowledge, retrieval_eval, support_eval, planner_eval, orchestration_eval
+scripts/         seed, demo_reset, demo_run, router_eval, chat_smoke, llm_probe, index_knowledge, retrieval_eval (`--rerank`), support_eval, planner_eval, orchestration_eval
 migrations/      Alembic environment and versions
 tests/           pytest suite (real PostgreSQL)
 docs/            architecture.md, api-contracts.md, development-guide.md, demo-data.md,
