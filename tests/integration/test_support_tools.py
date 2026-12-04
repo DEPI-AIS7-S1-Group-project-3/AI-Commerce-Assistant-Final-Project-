@@ -294,3 +294,20 @@ def test_policy_get_errors(session):
     assert (
         call_tool(ctx(session), "policy_get", {"slug": "shipping"})["error"] == "policy_not_found"
     )
+
+
+def test_policy_search_hands_its_reranker_to_the_search(session, monkeypatch):
+    from ai_commerce_marketplace.services import retrieval
+
+    seen = {}
+
+    def fake_search(session, question, **kwargs):
+        seen.update(kwargs)
+        return retrieval.SearchResult((), "semantic")
+
+    monkeypatch.setattr(retrieval, "search", fake_search)
+    reranker = object()
+    call_tool(ToolContext(session=session, reranker=reranker), "policy_search", {"query": "الشحن"})
+    assert seen["reranker"] is reranker
+    call_tool(ToolContext(session=session), "policy_search", {"query": "الشحن"})
+    assert seen["reranker"] is None
