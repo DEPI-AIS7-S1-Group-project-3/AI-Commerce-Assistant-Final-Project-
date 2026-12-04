@@ -122,21 +122,8 @@ def run_agent(
         )
 
     for rounds in range(1, max_rounds + 1):
-        prompt = [{"role": m.role, "content": m.content} for m in messages]
-        with tracing.observation("model_call", as_type="generation", input=prompt) as gen:
-            last = llm.chat(messages, specs, temperature=temperature, max_tokens=max_tokens)
-            gen.update(
-                model=last.model,
-                output=last.text or [c.name for c in last.tool_calls],
-                usage_details={
-                    "input": last.usage.input_tokens,
-                    "output": last.usage.output_tokens,
-                },
-                metadata={
-                    "provider": last.provider,
-                    "failed_providers": list(last.failed_providers),
-                },
-            )
+        # Each model call is traced inside the LLM client (one span per provider attempt).
+        last = llm.chat(messages, specs, temperature=temperature, max_tokens=max_tokens)
         tokens_in += last.usage.input_tokens
         tokens_out += last.usage.output_tokens
         failed.extend(last.failed_providers)
