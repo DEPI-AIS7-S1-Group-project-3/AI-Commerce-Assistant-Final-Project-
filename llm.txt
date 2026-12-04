@@ -1,0 +1,25 @@
+FAIL       'عايز موبايل وكمان الغي طلب 10001'  [1 model call(s)]
+           wanted [{'agent': 'shopping', 'after': []}, {'agent': 'support', 'after': []}]
+           got    None
+           model  [gemini] {"tasks":[{"agent":"shopping","text":"عايز موبايل","after":[]},{"agent":"order_actions","text":"الغي طلب 10001","after":[]}]}
+FAIL       'ايه الفرق بين الموبايلين دول وايه ضمانهم'  [1 model call(s)]
+           wanted [{'agent': 'shopping', 'after': []}, {'agent': 'support', 'after': ['shopping']}]
+           got    [{'agent': 'shopping', 'after': []}, {'agent': 'support', 'after': []}]
+           model  [groq] {"tasks":[{"agent":"shopping","text":"ايه الفرق بين الموبايلين دول","after":[]},{"agent":"support","text":"وايه ضمانهم","after":[]}]}
+FAIL       'show me a phone under 9000 then what is the return policy'  [1 model call(s)]
+           wanted [{'agent': 'shopping', 'after': []}, {'agent': 'support', 'after': ['shopping']}]
+           got    None
+           model  [groq] 
+FAIL       'طلبي 10001 اتأخر وعايز اكنسله'  [1 model call(s)]
+           wanted [{'agent': 'support', 'after': []}, {'agent': 'order_actions', 'after': []}]
+           got    None
+           model  [openrouter:nvidia/nemotron-3.5-super-vl:free] 
+FAIL       'عايز اعرف سعر الايفون وهل ينفع ارجعه لو معجبنيش'  [1 model call(s)]
+           wanted [{'agent': 'shopping', 'after': []}, {'agent': 'support', 'after': []}]
+           got    None
+           model  [openrouter:nvidia/nemotron-3.5-super-vl:free] 
+
+mode llm: 41/46 correct, 0 error(s)
+  messages the rules get right: 37/38
+  messages the rules get wrong: 4/8
+  model calls: 45 for 46 messages

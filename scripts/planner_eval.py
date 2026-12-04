@@ -4,6 +4,7 @@
     uv run python -m scripts.planner_eval --mode hybrid    # rules, and the model where they fail
     uv run python -m scripts.planner_eval --mode llm       # the model for every message
     uv run python -m scripts.planner_eval --mode hybrid --delay 5 --show
+    uv run python -m scripts.planner_eval --mode llm --raw   # also print the model's reply per miss
 
 The modes are the ones of ``PLANNER_MODE``; "hybrid" and "llm" need an LLM key (about one call per
 message in "llm", far fewer in "hybrid") and print how many calls were made.
@@ -52,21 +53,32 @@ def normalize(expected: list[dict[str, Any]] | None) -> list[dict[str, Any]] | N
 
 
 class Counting:
-    """An LLM client that counts the calls made through it."""
+    """An LLM client that counts the calls made through it, and the ones that failed.
+
+    The planner treats a model failure as "no plan", so without this a provider outage would
+    look like a wrong answer.
+    """
 
     def __init__(self, inner: LLMClient) -> None:
-        self.inner, self.calls = inner, 0
+        self.inner, self.calls, self.failed = inner, 0, 0
+        self.last = ""  # the text of the last reply, for --raw
 
     def chat(self, *args: Any, **kwargs: Any) -> Any:
         self.calls += 1
-        return self.inner.chat(*args, **kwargs)
+        try:
+            reply = self.inner.chat(*args, **kwargs)
+            self.last = f"[{getattr(reply, 'provider', '?')}] {reply.text}"
+            return reply
+        except LLMError:
+            self.failed += 1
+            raise
 
 
 def planned(case: dict[str, Any], mode: str, llm: Any) -> list[dict[str, Any]] | None:
     """What the planner makes of a message, with the real router's decision logic.
 
     A message the planner leaves to one agent is the single-task answer ``None``; a one-task
-    plan from the model counts the same.
+    plan from the model counts the same (one agent answers it either way).
     """
     role, message = case["role"], case["message"]
     if mode == "rules":
@@ -74,7 +86,7 @@ def planned(case: dict[str, Any], mode: str, llm: Any) -> list[dict[str, Any]] |
     decision = route(message, role, None)
     result = make_plan(llm, message, role, None, mode, decision.agent if decision else None)
     shaped = shape(result.plan)
-    if shaped is not None and len(shaped) == 1 and decision is None:
+    if shaped is not None and len(shaped) == 1:
         return None
     return shaped
 
@@ -83,6 +95,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Score the planner")
     parser.add_argument("--mode", choices=["rules", "hybrid", "llm"], default="rules")
     parser.add_argument("--delay", type=float, default=0.0, help="seconds between model calls")
+    parser.add_argument("--raw", action="store_true", help="print the model's reply for each miss")
     parser.add_argument("--show", action="store_true", help="print every case, not only misses")
     args = parser.parse_args()
     cases = json.loads(EVAL.read_text(encoding="utf-8"))
@@ -90,10 +103,11 @@ def main() -> int:
 
     right = {"all": 0, "gap": 0, "rest": 0}
     total = {"all": 0, "gap": 0, "rest": 0}
-    errors = 0
+    errors = unreached = 0
     for c in cases:
         gap = "known_gap" in c
         before = llm.calls if llm else 0
+        failed_before = llm.failed if llm else 0
         try:
             got = planned(c, args.mode, llm)
         except LLMError as e:
@@ -101,6 +115,10 @@ def main() -> int:
             print(f"ERROR      {c['message']!r}: {e.code}")
             continue
         used = (llm.calls - before) if llm else 0
+        if llm and llm.failed > failed_before:
+            unreached += 1  # every provider failed: not a verdict on the planner
+            print(f"NO ANSWER  {c['message']!r}  [all providers failed]")
+            continue
         if used and args.delay:
             time.sleep(args.delay)
         ok = got == normalize(c["expected"])
@@ -124,17 +142,21 @@ def main() -> int:
             print(f"{status:10} {c['message']!r}{suffix}")
             if not ok and not (gap and args.mode == "rules"):
                 print(f"           wanted {c['expected']}\n           got    {got}")
+                if args.raw and llm and used:
+                    print(f"           model  {llm.last}")
 
     print()
     if args.mode == "rules":
         print(f"{right['all']}/{total['all']} correct")
         return 0 if right["all"] == total["all"] else 1
     print(f"mode {args.mode}: {right['all']}/{total['all']} correct, {errors} error(s)")
+    if unreached:
+        print(f"  not scored, every provider failed: {unreached} (run again for those)")
     print(f"  messages the rules get right: {right['rest']}/{total['rest']}")
     print(f"  messages the rules get wrong: {right['gap']}/{total['gap']}")
     assert llm is not None
     print(f"  model calls: {llm.calls} for {len(cases)} messages")
-    return 0 if right["all"] == total["all"] and not errors else 1
+    return 0 if right["all"] == total["all"] and not errors and not unreached else 1
 
 
 if __name__ == "__main__":
