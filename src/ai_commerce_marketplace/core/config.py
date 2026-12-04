@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     # Passages whose meaning is less similar to the question than this are ignored. 0 = keep
     # all; calibrate with scripts/retrieval_eval.py.
     rag_min_similarity: float = Field(default=0.0, ge=0.0, le=1.0)
+    # A second look from the LLM at the best passages (services/rerank.py). Off: it costs a call.
+    rag_rerank: bool = False
+    rag_rerank_candidates: int = Field(default=8, ge=2, le=20)  # passages the model reorders
 
     # LLM layer. LLM_PROVIDERS is ordered: first = primary, the rest = fallbacks.
     llm_providers: str = "gemini,groq,openrouter"
