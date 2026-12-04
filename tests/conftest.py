@@ -8,7 +8,6 @@ TEST_DATABASE_URL = os.environ.get(
 )
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["QDRANT_URL"] = ""  # a developer's .env must not make the tests call real services
-os.environ["LANGFUSE_ENABLED"] = "false"  # test runs must not send traces to Langfuse
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402

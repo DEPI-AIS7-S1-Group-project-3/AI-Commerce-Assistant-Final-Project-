@@ -4,7 +4,6 @@ from sqlalchemy.orm import Session
 from ai_commerce_marketplace.agents.router.graph import handle_chat
 from ai_commerce_marketplace.api.dependencies import get_optional_user
 from ai_commerce_marketplace.api.rate_limit import assistant_limiter
-from ai_commerce_marketplace.core import tracing
 from ai_commerce_marketplace.core.config import settings
 from ai_commerce_marketplace.core.exceptions import AppError
 from ai_commerce_marketplace.database.models.user import User
@@ -35,20 +34,11 @@ def chat(
 ):
     who = f"user:{user.id}" if user else f"ip:{request.client.host if request.client else '?'}"
     assistant_limiter.check(who, settings.assistant_rate_limit_per_minute)
-    # The trace holds no IP address, only the internal user id.
-    with tracing.observation(
-        "assistant_turn", input=data.message, metadata={"user_id": user.id if user else None}
-    ) as turn:
-        try:
-            result = handle_chat(session, llm, user, data.message, data.conversation_id)
-        except LLMError:
-            session.rollback()
-            turn.update(level="ERROR", status_message="llm_unavailable")
-            raise AssistantUnavailableError() from None
-        turn.update(
-            output=result.reply,
-            metadata={"agent": result.agent, "conversation_id": result.conversation_id},
-        )
+    try:
+        result = handle_chat(session, llm, user, data.message, data.conversation_id)
+    except LLMError:
+        session.rollback()
+        raise AssistantUnavailableError() from None
     session.commit()
     return ChatOut(
         conversation_id=result.conversation_id,
