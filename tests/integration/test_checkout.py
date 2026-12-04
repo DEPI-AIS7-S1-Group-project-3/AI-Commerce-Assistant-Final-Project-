@@ -15,6 +15,7 @@ from ai_commerce_marketplace.database.models.order import (
     OrderItem,
     OrderStatusHistory,
 )
+from ai_commerce_marketplace.database.models.seller import Seller
 from ai_commerce_marketplace.database.session import engine, get_session
 from ai_commerce_marketplace.services.checkout import (
     FREE_SHIPPING_THRESHOLD_EGP,
@@ -116,6 +117,27 @@ def test_price_change_does_not_alter_old_order(client, session, user, address):
 
     item = session.scalar(select(OrderItem).where(OrderItem.order_id == order_id))
     assert item.unit_price_egp == Decimal("1000.00")
+
+
+def test_checkout_saves_the_sellers_return_window_on_the_order(client, session, user, address):
+    p = f.make_product(session)
+    seller = session.get(Seller, p.seller_id)
+    seller.return_window_days = 30
+    session.flush()
+    _add(client, user, p)
+    order_id = _checkout(client, user, address).json()["orders"][0]["id"]
+
+    seller.return_window_days = None  # changed after the purchase
+    session.flush()
+    assert session.get(Order, order_id).return_window_days == 30
+
+
+def test_checkout_without_a_seller_window_saves_the_platform_minimum(
+    client, session, user, address
+):
+    _add(client, user, f.make_product(session))
+    order_id = _checkout(client, user, address).json()["orders"][0]["id"]
+    assert session.get(Order, order_id).return_window_days == 14
 
 
 # ---- multi-seller split ----
