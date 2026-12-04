@@ -141,6 +141,23 @@ def test_prompts_are_sent_per_attempt_when_capture_is_on(monkeypatch):
     assert fake.started[0]["input"] == [{"role": "user", "content": "hi"}]
 
 
+def test_phone_numbers_and_emails_are_masked_in_nested_data():
+    data = {
+        "messages": [{"role": "user", "content": "رقمي 01012345678 وايميلي ali@example.com"}],
+        "phone": "+201112223334",
+        "order": 10001,
+    }
+
+    masked = tracing._mask(data=data)
+
+    text = str(masked)
+    assert "01012345678" not in text
+    assert "+201112223334" not in text
+    assert "ali@example.com" not in text
+    assert "[phone]" in text and "[email]" in text
+    assert masked["order"] == 10001  # order numbers and other values are kept
+
+
 def test_shutdown_sends_the_queued_traces(monkeypatch):
     sent = []
 
