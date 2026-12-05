@@ -19,7 +19,7 @@ import httpx
 
 from scripts.evaluation_report import percentile
 
-DEFAULT_PATHS = ("/health", "/policies", "/catalog/categories", "/catalog/brands", "/products")
+DEFAULT_PATHS = ("/health", "/policies", "/categories", "/brands", "/products")
 
 
 @dataclass(frozen=True)

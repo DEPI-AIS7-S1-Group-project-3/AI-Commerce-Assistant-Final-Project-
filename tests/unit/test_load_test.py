@@ -27,4 +27,17 @@ def test_chat_paths_are_refused(path):
 
 
 def test_read_paths_are_allowed():
-    check_paths(["/health", "/policies", "/catalog/brands", "/products"])
+    check_paths(["/health", "/policies", "/brands", "/products"])
+
+
+def test_the_default_paths_are_all_real_read_routes():
+    # The defaults must be allowed and must exist: a wrong path made every request a 404.
+    from fastapi.testclient import TestClient
+    from scripts.load_test import DEFAULT_PATHS
+
+    from ai_commerce_marketplace.api.main import create_app
+
+    check_paths(list(DEFAULT_PATHS))
+    client = TestClient(create_app())
+    for path in DEFAULT_PATHS:
+        assert client.get(path).status_code != 404, path
