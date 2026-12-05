@@ -15,6 +15,7 @@ import math
 import sys
 from collections import defaultdict
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -188,6 +189,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--since", default="2026-01-01T00:00:00Z", help="read traces from this time (ISO 8601)"
     )
+    parser.add_argument("--out", type=Path, default=OUTPUT, help="where to write the report")
     args = parser.parse_args(argv)
 
     cases = json.loads(DATASET.read_text(encoding="utf-8"))["cases"]
@@ -207,9 +209,9 @@ def main(argv: list[str] | None = None) -> int:
             traces = summarize(rows)
 
     when = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(render(scores, traces, when), encoding="utf-8", newline="\n")
-    print(f"wrote {OUTPUT.relative_to(ROOT)}")
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(render(scores, traces, when), encoding="utf-8", newline="\n")
+    print(f"wrote {args.out}")
     return 0
 
 
