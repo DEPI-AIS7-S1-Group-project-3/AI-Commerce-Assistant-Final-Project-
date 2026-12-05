@@ -106,13 +106,31 @@ Back up the database:
 docker compose exec -T db pg_dump -U app ai_commerce > backup.sql
 ```
 
-Restore it into an empty database:
+Restore it into a new, empty database, not on top of the live one. `pg_dump` writes plain SQL that
+creates the tables, so loading it into `ai_commerce` would fail on the tables that already exist.
 
 ```powershell
-Get-Content backup.sql | docker compose exec -T db psql -U app -d ai_commerce
+docker compose exec -T db createdb -U app ai_commerce_restore
+Get-Content backup.sql | docker compose exec -T db psql -U app -d ai_commerce_restore
+docker compose exec -T db psql -U app -d ai_commerce_restore -c "SELECT count(*) FROM products;"
 ```
 
-The restore has not been tested on a clean server yet. Test it before you rely on it.
+Compare the count with the live database (`SELECT count(*) FROM products;` on `ai_commerce`). When
+they match, drop the test copy:
+
+```powershell
+docker compose exec -T db dropdb -U app ai_commerce_restore
+```
+
+To put a backup back on the live server, stop the app first (`docker compose stop app`), restore
+into `ai_commerce` after dropping it (`dropdb` then `createdb`), then start the app again so it
+checks the migrations.
+
+The Qdrant index is not in the database backup. Rebuild it from the source documents with
+`index_knowledge` (see the first deployment steps) rather than copying the volume.
+
+The restore has not been tested on a clean server yet. Run the steps above on a fresh Compose
+project before you rely on the backup.
 
 ## Logs and errors
 
@@ -132,6 +150,28 @@ client gets a 500 with no details, and the `X-Request-ID` response header matche
   assistant keeps answering.
 - **PostgreSQL is down:** the app cannot start (migrations fail), and `/health` does not answer.
 
+## Scaling
+
+One app container with one database and one Qdrant is the setup this repository supports. The
+app keeps some state in memory, per process:
+
+| State | Where | What it means with more replicas or workers |
+|---|---|---|
+| Chat rate limit (`assistant_limiter`) | `api/rate_limit.py` | Each process counts on its own, so the real limit is a multiple of the setting. |
+| Provider cooldown (20 s after a rate limit or outage) | `llm/fallback.py` | Each process learns about a bad provider separately. |
+| Question embedding cache (512 entries) | `rag/embeddings.py` | Each process has its own cache. Losing it costs one embedding call. |
+
+Before you run more than one app process behind a proxy, move the rate limit to a shared store
+(for example Redis). Otherwise the limit grows with the number of processes.
+
+Each process opens its own database connection pool (SQLAlchemy defaults: 5 connections, plus 10
+overflow). Check PostgreSQL's `max_connections` (100 by default) before adding processes.
+
+What to measure first: the read routes handled 108.7 requests per second on one instance (see
+[load-baseline.md](load-baseline.md)). The chat route was not load-tested, and its time is mostly
+the model providers' response time, not the app's. Scale by adding processes only after measuring
+the chat route with a live model key.
+
 ## Known gaps before a public launch
 
 - The Compose file publishes PostgreSQL on all network interfaces (`"5433:5432"`). On a server
@@ -141,7 +181,7 @@ client gets a 500 with no details, and the `X-Request-ID` response header matche
   No proxy is set up in this repository.
 - Qdrant has no API key. It is reachable only from the server itself, because it is published
   on `127.0.0.1`.
-- Cloud hosting, the backup restore test, and scaling are not done yet.
+- Cloud hosting is not set up yet. The backup restore test has not run on a clean server.
 
 ## Troubleshooting
 
