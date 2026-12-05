@@ -8,7 +8,9 @@ the model and the size are part of the collection name (``rag/vector_store.py``)
 
 import logging
 import math
+import threading
 import time
+from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -28,6 +30,7 @@ MAX_BATCH = 100  # requests accepted by one batchEmbedContents call
 RETRY_DELAYS = (5.0, 10.0, 20.0, 40.0)  # seconds; long enough for a per-minute limit to reset
 QUERY_RETRY_DELAYS = (1.0,)  # a customer is waiting: fail soon and search by keywords instead
 QUERY_TIMEOUT_S = 10.0
+QUERY_CACHE_SIZE = 512  # questions remembered; the same question costs no model call again
 PROVIDER = "gemini-embeddings"
 
 logger = logging.getLogger(__name__)
@@ -76,6 +79,7 @@ class GeminiEmbedder:
         sleep: Callable[[float], None] = time.sleep,
         retry_delays: Sequence[float] = RETRY_DELAYS,
         query_retry_delays: Sequence[float] = QUERY_RETRY_DELAYS,
+        query_cache_size: int = QUERY_CACHE_SIZE,
     ):
         if not api_key:
             raise NotConfiguredError("GEMINI_API_KEY is not set", provider=PROVIDER)
@@ -89,6 +93,10 @@ class GeminiEmbedder:
         self._sleep = sleep
         self._retry_delays = tuple(retry_delays)
         self._query_retry_delays = tuple(query_retry_delays)
+        self._query_cache_size = max(0, query_cache_size)
+        self._query_cache: OrderedDict[str, list[float]] = OrderedDict()
+        self._query_lock = threading.Lock()
+        self.query_cache_hits = 0
 
     def __repr__(self) -> str:  # never print the key
         return f"GeminiEmbedder(model={self.model!r}, dimensions={self.dimensions})"
@@ -109,9 +117,27 @@ class GeminiEmbedder:
         return vectors
 
     def embed_query(self, question: str) -> list[float]:
+        """The vector of a question. The same question is answered from memory, not the model.
+
+        Only a successful answer is remembered: a failed call raises and is tried again next time.
+        Copies are returned, so a caller that changes its vector cannot change the cache.
+        """
         text = self.format_query(question)
+        with self._query_lock:
+            cached = self._query_cache.get(text)
+            if cached is not None:
+                self._query_cache.move_to_end(text)
+                self.query_cache_hits += 1
+                return list(cached)
         timeout = min(self.timeout, QUERY_TIMEOUT_S)
-        return self._embed([text], self._query_retry_delays, timeout)[0]
+        vector = self._embed([text], self._query_retry_delays, timeout)[0]
+        if self._query_cache_size:
+            with self._query_lock:
+                self._query_cache[text] = list(vector)
+                self._query_cache.move_to_end(text)
+                while len(self._query_cache) > self._query_cache_size:
+                    self._query_cache.popitem(last=False)
+        return list(vector)
 
     def _embed(
         self, texts: list[str], delays: Sequence[float], timeout: float
