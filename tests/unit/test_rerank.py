@@ -79,3 +79,32 @@ def test_a_model_failure_keeps_the_first_order():
 
 def test_garbage_from_the_model_keeps_the_first_order():
     assert LLMReranker(FakeLLM(say("I think the second one"))).order("q", PASSAGES) is None
+
+
+def test_an_empty_answer_is_asked_for_once_more():
+    llm = FakeLLM(say(""), say(json.dumps({"order": [2, 1, 3]})))
+    reranker = LLMReranker(llm)
+    assert reranker.order("q", PASSAGES) == [1, 0, 2]
+    assert len(llm.sent) == 2 and reranker.outcomes == {"ok": 1}
+
+
+def test_two_empty_answers_keep_the_first_order_and_say_why():
+    llm = FakeLLM(say(""), say("  "))
+    reranker = LLMReranker(llm)
+    assert reranker.order("q", PASSAGES) is None
+    assert reranker.outcomes == {"empty": 1}
+
+
+def test_the_outcomes_say_why_the_first_order_stayed():
+    reranker = LLMReranker(FakeLLM(RateLimitError("quota"), say("I think the second one")))
+    assert reranker.order("q", PASSAGES) is None
+    assert reranker.order("q", PASSAGES) is None
+    assert reranker.outcomes["unusable"] == 1
+    assert sum(v for k, v in reranker.outcomes.items() if k.startswith("error:")) == 1
+    assert reranker.sample == "I think the second one"
+
+
+def test_the_model_gets_room_to_think_before_the_json():
+    from ai_commerce_marketplace.services.rerank import MAX_TOKENS
+
+    assert MAX_TOKENS >= 500  # a model that thinks first spends its tokens on that
