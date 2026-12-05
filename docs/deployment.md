@@ -11,7 +11,7 @@ Cloud hosting is not set up yet. The steps here are the ones a server needs now.
 | Service | Image | Port | Health check |
 |---|---|---|---|
 | `app` | built from `Dockerfile` | `8000` (all interfaces) | `GET /health` every 10 s (Dockerfile) |
-| `db` | `postgres:16` | `5432` (all interfaces, see below) | `pg_isready` every 5 s |
+| `db` | `postgres:16` | `5433` on the host, `5432` inside Compose (all interfaces, see below) | `pg_isready` every 5 s |
 | `qdrant` | `qdrant/qdrant:v1.20.2` | `127.0.0.1:6333` only | TCP connect to port 6333 every 5 s |
 
 The `app` container runs `alembic upgrade head` before it starts the server, so the database
@@ -134,8 +134,8 @@ client gets a 500 with no details, and the `X-Request-ID` response header matche
 
 ## Known gaps before a public launch
 
-- The Compose file publishes PostgreSQL on all network interfaces (`"5432:5432"`). On a server
-  reachable from the internet, change it to `"127.0.0.1:5432:5432"` or remove the line, since
+- The Compose file publishes PostgreSQL on all network interfaces (`"5433:5432"`). On a server
+  reachable from the internet, change it to `"127.0.0.1:5433:5432"` or remove the line, since
   the app reaches the database over the Compose network anyway.
 - The API is published on port 8000 without TLS. Put a reverse proxy with HTTPS in front of it.
   No proxy is set up in this repository.
