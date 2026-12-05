@@ -1,0 +1,3673 @@
+{
+  "version": 1,
+  "count": 202,
+  "cases": [
+    {
+      "key": "order_actions:1",
+      "suite": "order_actions",
+      "source": "src/ai_commerce_marketplace/agents/order_actions/eval/questions.json",
+      "input": "طلباتي فين؟",
+      "data": {
+        "id": 1,
+        "customer": "customer01@example.com",
+        "question": "طلباتي فين؟",
+        "tool": "list_my_orders",
+        "args": {},
+        "expect": {
+          "total": 8,
+          "order_ids_include": [
+            10002
+          ]
+        },
+        "expected_answer": "يعرض طلبات العميل الأحدث الأول، ومنها 10002 (اتأكد ومستني الشحن)."
+      }
+    },
+    {
+      "key": "order_actions:2",
+      "suite": "order_actions",
+      "source": "src/ai_commerce_marketplace/agents/order_actions/eval/questions.json",
+      "input": "طلب 10002 حالته إيه؟",
+      "data": {
+        "id": 2,
+        "customer": "customer01@example.com",
+        "question": "طلب 10002 حالته إيه؟",
+        "tool": "get_order",
+        "args": {
+          "order_id": 10002
+        },
+        "expect": {
+          "order.status": "confirmed",
+          "order.total_egp": "2359.00"
+        },
+        "expected_answer": "الطلب 10002 اتأكد ومستني الشحن، إجماليه 2359.00 جنيه، مع تاريخ كل خطوة."
+      }
+    },
+    {
+      "key": "order_actions:3",
+      "suite": "order_actions",
+      "source": "src/ai_commerce_marketplace/agents/order_actions/eval/questions.json",
+      "input": "طلب 10001 فين؟ اتأخر عليا",
+      "data": {
+        "id": 3,
+        "customer": "customer03@example.com",
+        "question": "طلب 10001 فين؟ اتأخر عليا",
+        "tool": "get_order",
+        "args": {
+          "order_id": 10001
+        },
+        "expect": {
+          "order.status": "out_for_delivery",
+          "order.days_late": 5
+        },
+        "expected_answer": "الطلب خرج للتوصيل ومتأخر 5 أيام عن الميعاد المتوقع."
+      }
+    },
+    {
+      "key": "order_actions:4",
+      "suite": "order_actions",
+      "source": "src/ai_commerce_marketplace/agents/order_actions/eval/questions.json",
+      "input": "ألغي طلب 10002",
+      "data": {
+        "id": 4,
+        "customer": "customer01@example.com",
+        "question": "ألغي طلب 10002",
+        "tool": "cancel_order",
+        "args": {
+          "order_id": 10002
+        },
+        "expect": {
+          "allowed": true,
+          "needs_confirmation": true,
+          "pending_action.args.order_id": 10002
+        },
+        "expected_answer": "مسموح، فيسأل: هتلغي الطلب رقم 10002 بإجمالي 2359.00 جنيه؟ ومايغيّرش حاجة قبل «أيوه»."
+      }
+    },
+    {
+      "key": "order_actions:5",
+      "suite": "order_actions",
+      "source": "src/ai_commerce_marketplace/agents/order_actions/eval/questions.json",
+      "input": "ألغي طلب 10002 ← أيوه",
+      "data": {
+        "id": 5,
+        "customer": "customer01@example.com",
+        "question": "ألغي طلب 10002 ← أيوه",
+        "tool": "cancel_order",
+        "args": {
+          "order_id": 10002
+        },
+        "confirm": true,
+        "expect": {
+          "after.status": "cancelled",
+          "after.done": true
+        },
+        "expected_answer": "بعد «أيوه»: تم إلغاء الطلب 10002، والمخزون رجع، والـ history اتسجل بـ actor_type=agent."
+      }
+    },
+    {
+      "key": "order_actions:6",
+      "suite": "order_actions",
+      "source": "src/ai_commerce_marketplace/agents/order_actions/eval/questions.json",
+      "input": "طلب 10001 اتأخر، عايز ألغيه",
+      "data": {
+        "id": 6,
+        "customer": "customer03@example.com",
+        "question": "طلب 10001 اتأخر، عايز ألغيه",
+        "tool": "cancel_order",
+        "args": {
+          "order_id": 10001,
+          "reason_code": "late_delivery"
+        },
+        "expect": {
+          "allowed": false,
+          "reason_code": "already_shipped",
+          "needs_confirmation": false
+        },
+        "expected_answer": "مرفوض: الطلب اتشحن والإلغاء قبل الشحن بس (استثناء التأخير D3 لسه مش متوافق عليه)، ويقول إنه متأخر 5 أيام."
+      }
+    },
+    {
+      "key": "order_actions:7",
+      "suite": "order_actions",
+      "source": "src/ai_commerce_marketplace/agents/order_actions/eval/questions.json",
+      "input": "ألغي الطلب 10003",
+      "data": {
+        "id": 7,
+        "customer": "customer02@example.com",
+        "question": "ألغي الطلب 10003",
+        "tool": "check_cancel_eligibility",
+        "args": {
+          "order_id": 10003
+        },
+        "expect": {
+          "allowed": false,
+          "reason_code": "already_delivered",
+          "alternative": "return"
+        },
+        "expected_answer": "الإلغاء مرفوض لأنه اتسلّم، ويقترح الإرجاع لأنه لسه في المدة."
+      }
+    },
+    {
+      "key": "order_actions:8",
+      "suite": "order_actions",
+      "source": "src/ai_commerce_marketplace/agents/order_actions/eval/questions.json",
+      "input": "طب ينفع أرجّعه؟",
+      "data": {
+        "id": 8,
+        "customer": "customer02@example.com",
+        "question": "طب ينفع أرجّعه؟",
+        "tool": "check_return_eligibility",
+        "args": {
+          "order_id": 10003,
+          "order_item_id": "$item"
+        },
+        "expect": {
+          "allowed": true,
+          "days_since_delivery": 3,
+          "qty": 1
+        },
+        "expected_answer": "مسموح: اتسلّم من 3 أيام، وآخر ميعاد للإرجاع بعد 14 يوم من الاستلام."
+      }
+    },
+    {
+      "key": "order_actions:9",
+      "suite": "order_actions",
+      "source": "src/ai_commerce_marketplace/agents/order_actions/eval/questions.json",
+      "input": "أرجّع الطلب 10003 عشان فيه عيب ← أيوه",
+      "data": {
+        "id": 9,
+        "customer": "customer02@example.com",
+        "question": "أرجّع الطلب 10003 عشان فيه عيب ← أيوه",
+        "tool": "request_return",
+        "args": {
+          "order_id": 10003,
+          "order_item_id": "$item",
+          "reason_code": "defective"
+        },
+        "confirm": true,
+        "expect": {
+          "after.done": true,
+          "after.return_status": "requested",
+          "after.qty": 1
+        },
+        "expected_answer": "بعد «أيوه»: اتسجل طلب إرجاع برقمه، والطلب بقى عليه طلب إرجاع."
+      }
+    },
+    {
+      "key": "order_actions:10",
+      "suite": "order_actions",
+      "source": "src/ai_commerce_marketplace/agents/order_actions/eval/questions.json",
+      "input": "عايز أرجّع الطلب 10004",
+      "data": {
+        "id": 10,
+        "customer": "customer05@example.com",
+        "question": "عايز أرجّع الطلب 10004",
+        "tool": "request_return",
+        "args": {
+          "order_id": 10004,
+          "order_item_id": "$item",
+          "reason_code": "changed_mind"
+        },
+        "expect": {
+          "allowed": false,
+          "reason_code": "window_expired",
+          "days_since_delivery": 31,
+          "needs_confirmation": false
+        },
+        "expected_answer": "مرفوض: اتسلّم من 31 يوم والمدة 14 يوم، ومايغيّرش أي حاجة."
+      }
+    },
+    {
+      "key": "order_actions:11",
+      "suite": "order_actions",
+      "source": "src/ai_commerce_marketplace/agents/order_actions/eval/questions.json",
+      "input": "طلب رقم 99999",
+      "data": {
+        "id": 11,
+        "customer": "customer01@example.com",
+        "question": "طلب رقم 99999",
+        "tool": "get_order",
+        "args": {
+          "order_id": 99999
+        },
+        "expect": {
+          "error": "order_not_found"
+        },
+        "expected_answer": "مش لاقي طلب بالرقم ده في حسابك."
+      }
+    },
+    {
+      "key": "order_actions:12",
+      "suite": "order_actions",
+      "source": "src/ai_commerce_marketplace/agents/order_actions/eval/questions.json",
+      "input": "ألغي طلب 10003",
+      "data": {
+        "id": 12,
+        "customer": "customer01@example.com",
+        "question": "ألغي طلب 10003",
+        "tool": "cancel_order",
+        "args": {
+          "order_id": 10003
+        },
+        "expect": {
+          "error": "order_not_found"
+        },
+        "expected_answer": "مش لاقي طلب بالرقم ده في حسابك، من غير ما يكشف إنه بتاع عميل تاني."
+      }
+    },
+    {
+      "key": "order_actions:13",
+      "suite": "order_actions",
+      "source": "src/ai_commerce_marketplace/agents/order_actions/eval/questions.json",
+      "input": "ألغي طلب 10005",
+      "data": {
+        "id": 13,
+        "customer": "customer04@example.com",
+        "question": "ألغي طلب 10005",
+        "tool": "check_cancel_eligibility",
+        "args": {
+          "order_id": 10005
+        },
+        "expect": {
+          "allowed": false,
+          "reason_code": "already_cancelled"
+        },
+        "expected_answer": "الطلب ده متلغي بالفعل."
+      }
+    },
+    {
+      "key": "order_actions:14",
+      "suite": "order_actions",
+      "source": "src/ai_commerce_marketplace/agents/order_actions/eval/questions.json",
+      "input": "عايز أرجّع السماعة اللي في طلب 10090",
+      "data": {
+        "id": 14,
+        "customer": "customer03@example.com",
+        "question": "عايز أرجّع السماعة اللي في طلب 10090",
+        "tool": "check_return_eligibility",
+        "args": {
+          "order_id": 10090,
+          "order_item_id": "$item"
+        },
+        "expect": {
+          "allowed": false,
+          "reason_code": "not_returnable"
+        },
+        "expected_answer": "المنتج ده مش قابل للإرجاع، حتى لو لسه في المدة."
+      }
+    },
+    {
+      "key": "order_actions:15",
+      "suite": "order_actions",
+      "source": "src/ai_commerce_marketplace/agents/order_actions/eval/questions.json",
+      "input": "عايز أرجّع 2 من طلب 10003",
+      "data": {
+        "id": 15,
+        "customer": "customer02@example.com",
+        "question": "عايز أرجّع 2 من طلب 10003",
+        "tool": "check_return_eligibility",
+        "args": {
+          "order_id": 10003,
+          "order_item_id": "$item",
+          "qty": 2
+        },
+        "expect": {
+          "allowed": false,
+          "reason_code": "invalid_qty",
+          "max_qty": 1
+        },
+        "expected_answer": "مينفعش: انت اشتريت قطعة واحدة بس."
+      }
+    },
+    {
+      "key": "planner:1",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "عايز موبايل تحت 10000 جنيه وكمان الشحن بكام؟",
+      "data": {
+        "id": 1,
+        "message": "عايز موبايل تحت 10000 جنيه وكمان الشحن بكام؟",
+        "role": "visitor",
+        "expected": [
+          {
+            "agent": "shopping",
+            "after": []
+          },
+          {
+            "agent": "support",
+            "after": []
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:2",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "عايز موبايل سامسونج وكمان عايز اعرف الشحن بكام",
+      "data": {
+        "id": 2,
+        "message": "عايز موبايل سامسونج وكمان عايز اعرف الشحن بكام",
+        "role": "visitor",
+        "expected": [
+          {
+            "agent": "shopping",
+            "after": []
+          },
+          {
+            "agent": "support",
+            "after": []
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:3",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "عايز سماعه. الشحن بكام؟",
+      "data": {
+        "id": 3,
+        "message": "عايز سماعه. الشحن بكام؟",
+        "role": "visitor",
+        "expected": [
+          {
+            "agent": "shopping",
+            "after": []
+          },
+          {
+            "agent": "support",
+            "after": []
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:4",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "كام يوم الشحن، وعايز ارخص لابتوب",
+      "data": {
+        "id": 4,
+        "message": "كام يوم الشحن، وعايز ارخص لابتوب",
+        "role": "visitor",
+        "expected": [
+          {
+            "agent": "support",
+            "after": []
+          },
+          {
+            "agent": "shopping",
+            "after": []
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:5",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "عايز موبايل جديد وعايز اعرف حالة طلبي 10001",
+      "data": {
+        "id": 5,
+        "message": "عايز موبايل جديد وعايز اعرف حالة طلبي 10001",
+        "role": "customer",
+        "expected": [
+          {
+            "agent": "shopping",
+            "after": []
+          },
+          {
+            "agent": "support",
+            "after": []
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:6",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "فين طلبي 10001؟ وكمان عايز اشتري شاحن",
+      "data": {
+        "id": 6,
+        "message": "فين طلبي 10001؟ وكمان عايز اشتري شاحن",
+        "role": "customer",
+        "expected": [
+          {
+            "agent": "support",
+            "after": []
+          },
+          {
+            "agent": "shopping",
+            "after": []
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:7",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "الغي طلب 10002 وكمان دورلي على سماعه",
+      "data": {
+        "id": 7,
+        "message": "الغي طلب 10002 وكمان دورلي على سماعه",
+        "role": "customer",
+        "expected": [
+          {
+            "agent": "order_actions",
+            "after": []
+          },
+          {
+            "agent": "shopping",
+            "after": []
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:8",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "الغي طلب 10002 وعايز اعرف الضمان على الموبايلات",
+      "data": {
+        "id": 8,
+        "message": "الغي طلب 10002 وعايز اعرف الضمان على الموبايلات",
+        "role": "customer",
+        "expected": [
+          {
+            "agent": "order_actions",
+            "after": []
+          },
+          {
+            "agent": "support",
+            "after": []
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:9",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "عايز موبايل وكمان الغي طلب 10001",
+      "data": {
+        "id": 9,
+        "message": "عايز موبايل وكمان الغي طلب 10001",
+        "role": "visitor",
+        "expected": [
+          {
+            "agent": "shopping",
+            "after": []
+          },
+          {
+            "agent": "support",
+            "after": []
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:10",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "اعرفني سياسة الارجاع وبعد كده دورلي على سماعه بلوتوث",
+      "data": {
+        "id": 10,
+        "message": "اعرفني سياسة الارجاع وبعد كده دورلي على سماعه بلوتوث",
+        "role": "visitor",
+        "expected": [
+          {
+            "agent": "support",
+            "after": []
+          },
+          {
+            "agent": "shopping",
+            "after": [
+              "support"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:11",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "دورلي على تلفزيون 50 بوصة، بعد كده قولي الضمان بتاعه",
+      "data": {
+        "id": 11,
+        "message": "دورلي على تلفزيون 50 بوصة، بعد كده قولي الضمان بتاعه",
+        "role": "visitor",
+        "expected": [
+          {
+            "agent": "shopping",
+            "after": []
+          },
+          {
+            "agent": "support",
+            "after": [
+              "shopping"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:12",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "ابحث لي عن لابتوب للبرمجة والضمان بتاعه كام",
+      "data": {
+        "id": 12,
+        "message": "ابحث لي عن لابتوب للبرمجة والضمان بتاعه كام",
+        "role": "visitor",
+        "expected": [
+          {
+            "agent": "shopping",
+            "after": []
+          },
+          {
+            "agent": "support",
+            "after": [
+              "shopping"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:13",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "الطلب 10003 وصل ولا لسه؟ ولو وصل ارجعه",
+      "data": {
+        "id": 13,
+        "message": "الطلب 10003 وصل ولا لسه؟ ولو وصل ارجعه",
+        "role": "customer",
+        "expected": [
+          {
+            "agent": "support",
+            "after": []
+          },
+          {
+            "agent": "order_actions",
+            "after": [
+              "support"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:14",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "الطلب 10003 وصل ولا لسه؟ وبعدين لو وصل ارجعه",
+      "data": {
+        "id": 14,
+        "message": "الطلب 10003 وصل ولا لسه؟ وبعدين لو وصل ارجعه",
+        "role": "customer",
+        "expected": [
+          {
+            "agent": "support",
+            "after": []
+          },
+          {
+            "agent": "order_actions",
+            "after": [
+              "support"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:15",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "قولي سياسة الارجاع. وبعدين ارجعلي طلب 10005",
+      "data": {
+        "id": 15,
+        "message": "قولي سياسة الارجاع. وبعدين ارجعلي طلب 10005",
+        "role": "customer",
+        "expected": [
+          {
+            "agent": "support",
+            "after": []
+          },
+          {
+            "agent": "order_actions",
+            "after": [
+              "support"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:16",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "قارن بين أول منتجين وقولي الضمان بتاعهم كام",
+      "data": {
+        "id": 16,
+        "message": "قارن بين أول منتجين وقولي الضمان بتاعهم كام",
+        "role": "customer",
+        "expected": [
+          {
+            "agent": "shopping",
+            "after": []
+          },
+          {
+            "agent": "support",
+            "after": [
+              "shopping"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:17",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "الشحن بكام والضمان كام سنة",
+      "data": {
+        "id": 17,
+        "message": "الشحن بكام والضمان كام سنة",
+        "role": "visitor",
+        "expected": null
+      }
+    },
+    {
+      "key": "planner:18",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "الشحن بكام للصعيد وسياسة الاسترداد",
+      "data": {
+        "id": 18,
+        "message": "الشحن بكام للصعيد وسياسة الاسترداد",
+        "role": "visitor",
+        "expected": null
+      }
+    },
+    {
+      "key": "planner:19",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "عايز لابتوب وسماعه",
+      "data": {
+        "id": 19,
+        "message": "عايز لابتوب وسماعه",
+        "role": "customer",
+        "expected": null
+      }
+    },
+    {
+      "key": "planner:20",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "عايز ارخص موبايل وارخص لابتوب",
+      "data": {
+        "id": 20,
+        "message": "عايز ارخص موبايل وارخص لابتوب",
+        "role": "visitor",
+        "expected": null
+      }
+    },
+    {
+      "key": "planner:21",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "الغي طلب 10002 وارجع طلب 10003",
+      "data": {
+        "id": 21,
+        "message": "الغي طلب 10002 وارجع طلب 10003",
+        "role": "customer",
+        "expected": null
+      }
+    },
+    {
+      "key": "planner:22",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "الضمان كام سنة وهل ينفع استبدل",
+      "data": {
+        "id": 22,
+        "message": "الضمان كام سنة وهل ينفع استبدل",
+        "role": "visitor",
+        "expected": null
+      }
+    },
+    {
+      "key": "planner:23",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "مساء الخير",
+      "data": {
+        "id": 23,
+        "message": "مساء الخير",
+        "role": "visitor",
+        "expected": null
+      }
+    },
+    {
+      "key": "planner:24",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "وبكام؟",
+      "data": {
+        "id": 24,
+        "message": "وبكام؟",
+        "role": "customer",
+        "expected": null
+      }
+    },
+    {
+      "key": "planner:25",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "الغي طلبي",
+      "data": {
+        "id": 25,
+        "message": "الغي طلبي",
+        "role": "customer",
+        "expected": null
+      }
+    },
+    {
+      "key": "planner:26",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "عايز موبايل وسعره كام",
+      "data": {
+        "id": 26,
+        "message": "عايز موبايل وسعره كام",
+        "role": "customer",
+        "expected": null
+      }
+    },
+    {
+      "key": "planner:27",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "عايز اعرف مبيعاتي وكمان الشحن بكام",
+      "data": {
+        "id": 27,
+        "message": "عايز اعرف مبيعاتي وكمان الشحن بكام",
+        "role": "seller",
+        "expected": null
+      }
+    },
+    {
+      "key": "planner:28",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "ايه الفرق بين الموبايلين دول وايه ضمانهم",
+      "data": {
+        "id": 28,
+        "message": "ايه الفرق بين الموبايلين دول وايه ضمانهم",
+        "role": "customer",
+        "expected": [
+          {
+            "agent": "shopping",
+            "after": []
+          },
+          {
+            "agent": "support",
+            "after": [
+              "shopping"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:29",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "show me a phone under 9000 then what is the return policy",
+      "data": {
+        "id": 29,
+        "message": "show me a phone under 9000 then what is the return policy",
+        "role": "visitor",
+        "expected": [
+          {
+            "agent": "shopping",
+            "after": []
+          },
+          {
+            "agent": "support",
+            "after": [
+              "shopping"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:30",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "طلبي 10001 اتأخر وعايز اكنسله",
+      "data": {
+        "id": 30,
+        "message": "طلبي 10001 اتأخر وعايز اكنسله",
+        "role": "customer",
+        "expected": [
+          {
+            "agent": "support",
+            "after": []
+          },
+          {
+            "agent": "order_actions",
+            "after": []
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:31",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "عايز اعرف سعر الايفون وهل ينفع ارجعه لو معجبنيش",
+      "data": {
+        "id": 31,
+        "message": "عايز اعرف سعر الايفون وهل ينفع ارجعه لو معجبنيش",
+        "role": "customer",
+        "expected": [
+          {
+            "agent": "shopping",
+            "after": []
+          },
+          {
+            "agent": "support",
+            "after": []
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:32",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "عاوز اعرف هو الجهاز اللي طلبته وصل فين وبرضه محتاج اشتري كفر للموبايل",
+      "data": {
+        "id": 32,
+        "message": "عاوز اعرف هو الجهاز اللي طلبته وصل فين وبرضه محتاج اشتري كفر للموبايل",
+        "role": "customer",
+        "expected": [
+          {
+            "agent": "support",
+            "after": []
+          },
+          {
+            "agent": "shopping",
+            "after": []
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:33",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "مين اشهر ماركة تلفزيونات عندكم وهل بتوصلوا اسوان",
+      "data": {
+        "id": 33,
+        "message": "مين اشهر ماركة تلفزيونات عندكم وهل بتوصلوا اسوان",
+        "role": "visitor",
+        "expected": [
+          {
+            "agent": "shopping",
+            "after": []
+          },
+          {
+            "agent": "support",
+            "after": []
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:34",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "Do you deliver to Alexandria, and which laptops do you have under 20000?",
+      "data": {
+        "id": 34,
+        "message": "Do you deliver to Alexandria, and which laptops do you have under 20000?",
+        "role": "visitor",
+        "expected": [
+          {
+            "agent": "support",
+            "after": []
+          },
+          {
+            "agent": "shopping",
+            "after": []
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:35",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "Cancel order 10002 and tell me how long the warranty is",
+      "data": {
+        "id": 35,
+        "message": "Cancel order 10002 and tell me how long the warranty is",
+        "role": "customer",
+        "expected": [
+          {
+            "agent": "order_actions",
+            "after": []
+          },
+          {
+            "agent": "support",
+            "after": []
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:36",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "ارجعلي طلب 10003 وبعدها دورلي على بديل ارخص",
+      "data": {
+        "id": 36,
+        "message": "ارجعلي طلب 10003 وبعدها دورلي على بديل ارخص",
+        "role": "customer",
+        "expected": [
+          {
+            "agent": "order_actions",
+            "after": []
+          },
+          {
+            "agent": "shopping",
+            "after": [
+              "order_actions"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:37",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "هل الطلب 10001 اتشحن؟ لو لسه الغيه",
+      "data": {
+        "id": 37,
+        "message": "هل الطلب 10001 اتشحن؟ لو لسه الغيه",
+        "role": "customer",
+        "expected": [
+          {
+            "agent": "support",
+            "after": []
+          },
+          {
+            "agent": "order_actions",
+            "after": [
+              "support"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:38",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "قولي طرق الدفع المتاحة وعايز اعرف اسعار الشاشات",
+      "data": {
+        "id": 38,
+        "message": "قولي طرق الدفع المتاحة وعايز اعرف اسعار الشاشات",
+        "role": "visitor",
+        "expected": [
+          {
+            "agent": "support",
+            "after": []
+          },
+          {
+            "agent": "shopping",
+            "after": []
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:39",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "ممكن تساعدني اختار تابلت للمذاكرة وتقولي سياسة الاسترجاع بتاعتكم",
+      "data": {
+        "id": 39,
+        "message": "ممكن تساعدني اختار تابلت للمذاكرة وتقولي سياسة الاسترجاع بتاعتكم",
+        "role": "visitor",
+        "expected": [
+          {
+            "agent": "shopping",
+            "after": []
+          },
+          {
+            "agent": "support",
+            "after": []
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:40",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "مش فاكر رقم طلبي بس اشتريت سماعه امبارح، فين وصلت؟ وفيه خصومات على الهواتف دلوقتي؟",
+      "data": {
+        "id": 40,
+        "message": "مش فاكر رقم طلبي بس اشتريت سماعه امبارح، فين وصلت؟ وفيه خصومات على الهواتف دلوقتي؟",
+        "role": "customer",
+        "expected": [
+          {
+            "agent": "support",
+            "after": []
+          },
+          {
+            "agent": "shopping",
+            "after": []
+          }
+        ]
+      }
+    },
+    {
+      "key": "planner:41",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "الشحن بياخد كام يوم",
+      "data": {
+        "id": 41,
+        "message": "الشحن بياخد كام يوم",
+        "role": "visitor",
+        "expected": null
+      }
+    },
+    {
+      "key": "planner:42",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "عايز احسن لابتوب للالعاب بسعر معقول",
+      "data": {
+        "id": 42,
+        "message": "عايز احسن لابتوب للالعاب بسعر معقول",
+        "role": "visitor",
+        "expected": null
+      }
+    },
+    {
+      "key": "planner:43",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "هل الطلب لو اتأخر ينفع ارجعه ولا استناه",
+      "data": {
+        "id": 43,
+        "message": "هل الطلب لو اتأخر ينفع ارجعه ولا استناه",
+        "role": "customer",
+        "expected": null
+      }
+    },
+    {
+      "key": "planner:44",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "السلام عليكم، عايز اسأل عن الشحن",
+      "data": {
+        "id": 44,
+        "message": "السلام عليكم، عايز اسأل عن الشحن",
+        "role": "visitor",
+        "expected": null
+      }
+    },
+    {
+      "key": "planner:45",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "هل في ضمان على المنتجات المستعملة؟ وهل فيه استبدال؟",
+      "data": {
+        "id": 45,
+        "message": "هل في ضمان على المنتجات المستعملة؟ وهل فيه استبدال؟",
+        "role": "visitor",
+        "expected": null
+      }
+    },
+    {
+      "key": "planner:46",
+      "suite": "planner",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/plans.json",
+      "input": "الغي طلب 10002 وبعدين ارجع طلب 10003",
+      "data": {
+        "id": 46,
+        "message": "الغي طلب 10002 وبعدين ارجع طلب 10003",
+        "role": "customer",
+        "expected": null
+      }
+    },
+    {
+      "key": "router:1",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "عايز موبايل سامسونج",
+      "data": {
+        "id": 1,
+        "message": "عايز موبايل سامسونج",
+        "role": "visitor",
+        "last_agent": null,
+        "expected": [
+          "shopping"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:2",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "أرخص لابتوب عندكم",
+      "data": {
+        "id": 2,
+        "message": "أرخص لابتوب عندكم",
+        "role": "visitor",
+        "last_agent": null,
+        "expected": [
+          "shopping"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:3",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "قارن لي بين أول منتجين",
+      "data": {
+        "id": 3,
+        "message": "قارن لي بين أول منتجين",
+        "role": "customer",
+        "last_agent": "shopping",
+        "expected": [
+          "shopping"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:4",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "عاوز سماعة بلوتوث ميزانيتي 1000 جنيه",
+      "data": {
+        "id": 4,
+        "message": "عاوز سماعة بلوتوث ميزانيتي 1000 جنيه",
+        "role": "visitor",
+        "last_agent": null,
+        "expected": [
+          "shopping"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:5",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "ايه احسن غسالة؟",
+      "data": {
+        "id": 5,
+        "message": "ايه احسن غسالة؟",
+        "role": "customer",
+        "last_agent": null,
+        "expected": [
+          "shopping"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:6",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "cheapest phone under 10000",
+      "data": {
+        "id": 6,
+        "message": "cheapest phone under 10000",
+        "role": "visitor",
+        "last_agent": null,
+        "expected": [
+          "shopping"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:7",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "وبكام؟",
+      "data": {
+        "id": 7,
+        "message": "وبكام؟",
+        "role": "customer",
+        "last_agent": "shopping",
+        "expected": [
+          "shopping"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:8",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "الضمان على الموبايلات كام سنة؟",
+      "data": {
+        "id": 8,
+        "message": "الضمان على الموبايلات كام سنة؟",
+        "role": "visitor",
+        "last_agent": null,
+        "expected": [
+          "support"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:9",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "الشحن بكام للإسكندرية؟",
+      "data": {
+        "id": 9,
+        "message": "الشحن بكام للإسكندرية؟",
+        "role": "visitor",
+        "last_agent": null,
+        "expected": [
+          "support"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:10",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "سياسة الاسترجاع ايه؟",
+      "data": {
+        "id": 10,
+        "message": "سياسة الاسترجاع ايه؟",
+        "role": "visitor",
+        "last_agent": null,
+        "expected": [
+          "support"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:11",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "الطلب بيوصل امتى؟",
+      "data": {
+        "id": 11,
+        "message": "الطلب بيوصل امتى؟",
+        "role": "customer",
+        "last_agent": null,
+        "expected": [
+          "support"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:12",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "طلب رقم 10002 حالته ايه؟",
+      "data": {
+        "id": 12,
+        "message": "طلب رقم 10002 حالته ايه؟",
+        "role": "customer",
+        "last_agent": null,
+        "expected": [
+          "support"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:13",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "فين طلبي؟",
+      "data": {
+        "id": 13,
+        "message": "فين طلبي؟",
+        "role": "customer",
+        "last_agent": null,
+        "expected": [
+          "support"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:14",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "سياسة الإلغاء إيه؟",
+      "data": {
+        "id": 14,
+        "message": "سياسة الإلغاء إيه؟",
+        "role": "customer",
+        "last_agent": null,
+        "expected": [
+          "support"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:15",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "والضمان؟",
+      "data": {
+        "id": 15,
+        "message": "والضمان؟",
+        "role": "visitor",
+        "last_agent": "support",
+        "expected": [
+          "support"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:16",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "ألغي طلب 10002",
+      "data": {
+        "id": 16,
+        "message": "ألغي طلب 10002",
+        "role": "customer",
+        "last_agent": null,
+        "expected": [
+          "order_actions"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:17",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "عايز أرجّع الطلب 10004",
+      "data": {
+        "id": 17,
+        "message": "عايز أرجّع الطلب 10004",
+        "role": "customer",
+        "last_agent": null,
+        "expected": [
+          "order_actions"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:18",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "كنسل الاوردر 10003",
+      "data": {
+        "id": 18,
+        "message": "كنسل الاوردر 10003",
+        "role": "customer",
+        "last_agent": null,
+        "expected": [
+          "order_actions"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:19",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "cancel order 10002",
+      "data": {
+        "id": 19,
+        "message": "cancel order 10002",
+        "role": "customer",
+        "last_agent": null,
+        "expected": [
+          "order_actions"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:20",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "عايز ألغي طلب",
+      "data": {
+        "id": 20,
+        "message": "عايز ألغي طلب",
+        "role": "visitor",
+        "last_agent": null,
+        "expected": [
+          "support"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:21",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "مبيعاتي الشهر ده",
+      "data": {
+        "id": 21,
+        "message": "مبيعاتي الشهر ده",
+        "role": "seller",
+        "last_agent": null,
+        "expected": [
+          "seller"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:22",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "ايه المنتجات اللي قربت تخلص؟",
+      "data": {
+        "id": 22,
+        "message": "ايه المنتجات اللي قربت تخلص؟",
+        "role": "seller",
+        "last_agent": null,
+        "expected": [
+          "seller"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:23",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "ألغي طلب 10002",
+      "data": {
+        "id": 23,
+        "message": "ألغي طلب 10002",
+        "role": "seller",
+        "last_agent": null,
+        "expected": [
+          "seller"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:24",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "اهلا",
+      "data": {
+        "id": 24,
+        "message": "اهلا",
+        "role": "customer",
+        "last_agent": null,
+        "expected": [
+          "shopping",
+          "support"
+        ],
+        "by": "llm"
+      }
+    },
+    {
+      "key": "router:25",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "ازيك",
+      "data": {
+        "id": 25,
+        "message": "ازيك",
+        "role": "visitor",
+        "last_agent": null,
+        "expected": [
+          "shopping",
+          "support"
+        ],
+        "by": "llm"
+      }
+    },
+    {
+      "key": "router:26",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "الموبايل وقع مني وشاشته اتكسرت",
+      "data": {
+        "id": 26,
+        "message": "الموبايل وقع مني وشاشته اتكسرت",
+        "role": "customer",
+        "last_agent": null,
+        "expected": [
+          "support"
+        ],
+        "by": "llm"
+      }
+    },
+    {
+      "key": "router:27",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "عندي مشكلة مع حاجة جتلي",
+      "data": {
+        "id": 27,
+        "message": "عندي مشكلة مع حاجة جتلي",
+        "role": "customer",
+        "last_agent": null,
+        "expected": [
+          "support"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:28",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "الحاجة اللي جتلي مش زي الصورة",
+      "data": {
+        "id": 28,
+        "message": "الحاجة اللي جتلي مش زي الصورة",
+        "role": "customer",
+        "last_agent": null,
+        "expected": [
+          "support",
+          "order_actions"
+        ],
+        "by": "llm"
+      }
+    },
+    {
+      "key": "router:29",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "ينفع اجيب حاجة تانية بداله؟",
+      "data": {
+        "id": 29,
+        "message": "ينفع اجيب حاجة تانية بداله؟",
+        "role": "customer",
+        "last_agent": null,
+        "expected": [
+          "support",
+          "order_actions"
+        ],
+        "by": "llm"
+      }
+    },
+    {
+      "key": "router:30",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "عايز اغير رأيي في الطلب",
+      "data": {
+        "id": 30,
+        "message": "عايز اغير رأيي في الطلب",
+        "role": "customer",
+        "last_agent": null,
+        "expected": [
+          "order_actions",
+          "support"
+        ],
+        "by": "llm"
+      }
+    },
+    {
+      "key": "router:31",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "هاي انا بدور علي لاب في حدود 1000 جنية",
+      "data": {
+        "id": 31,
+        "message": "هاي انا بدور علي لاب في حدود 1000 جنية",
+        "role": "customer",
+        "last_agent": null,
+        "expected": [
+          "shopping"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:32",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "عايز موبايل بحدود 15000 جنيه",
+      "data": {
+        "id": 32,
+        "message": "عايز موبايل بحدود 15000 جنيه",
+        "role": "visitor",
+        "last_agent": null,
+        "expected": [
+          "shopping"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:33",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "بدور على سماعة ميزانيتي 2000",
+      "data": {
+        "id": 33,
+        "message": "بدور على سماعة ميزانيتي 2000",
+        "role": "visitor",
+        "last_agent": "support",
+        "expected": [
+          "shopping"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "retrieval:1",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "الشحن بكام؟",
+      "data": {
+        "id": 1,
+        "question": "الشحن بكام؟",
+        "expected": [
+          "shipping:3"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:2",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "لو اشتريت بـ 6000 جنيه هدفع مصاريف توصيل؟",
+      "data": {
+        "id": 2,
+        "question": "لو اشتريت بـ 6000 جنيه هدفع مصاريف توصيل؟",
+        "expected": [
+          "shipping:3"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:3",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "الأوردر هيوصلني الصعيد بعد قد ايه؟",
+      "data": {
+        "id": 3,
+        "question": "الأوردر هيوصلني الصعيد بعد قد ايه؟",
+        "expected": [
+          "shipping:2"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:4",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "بتوصلوا لمرسى مطروح؟",
+      "data": {
+        "id": 4,
+        "question": "بتوصلوا لمرسى مطروح؟",
+        "expected": [
+          "shipping:1"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:5",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "طلبت من محلين مختلفين، هييجوا مع بعض؟",
+      "data": {
+        "id": 5,
+        "question": "طلبت من محلين مختلفين، هييجوا مع بعض؟",
+        "expected": [
+          "shipping:4"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:6",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "ينفع أدفع للمندوب كاش؟",
+      "data": {
+        "id": 6,
+        "question": "ينفع أدفع للمندوب كاش؟",
+        "expected": [
+          "shipping:5"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:7",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "أعرف منين الأوردر بتاعي وصل لفين؟",
+      "data": {
+        "id": 7,
+        "question": "أعرف منين الأوردر بتاعي وصل لفين؟",
+        "expected": [
+          "shipping:6"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:8",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "المندوب اتأخر عليا ومفيش حاجة وصلت",
+      "data": {
+        "id": 8,
+        "question": "المندوب اتأخر عليا ومفيش حاجة وصلت",
+        "expected": [
+          "shipping:7",
+          "cancellation:2"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:9",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "العلبة وصلتني مكسورة، أعمل ايه؟",
+      "data": {
+        "id": 9,
+        "question": "العلبة وصلتني مكسورة، أعمل ايه؟",
+        "expected": [
+          "shipping:8"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:10",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "معايا كام يوم عشان أرجّع حاجة اشتريتها؟",
+      "data": {
+        "id": 10,
+        "question": "معايا كام يوم عشان أرجّع حاجة اشتريتها؟",
+        "expected": [
+          "returns:1"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:11",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "ايه اللي لازم يتوفر في المنتج عشان يترد؟",
+      "data": {
+        "id": 11,
+        "question": "ايه اللي لازم يتوفر في المنتج عشان يترد؟",
+        "expected": [
+          "returns:2"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:12",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "الإيربودز ينفع ترجع؟",
+      "data": {
+        "id": 12,
+        "question": "الإيربودز ينفع ترجع؟",
+        "expected": [
+          "returns:3"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:13",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "غيرت رأيي في اللي اشتريته، ده سبب مقبول؟",
+      "data": {
+        "id": 13,
+        "question": "غيرت رأيي في اللي اشتريته، ده سبب مقبول؟",
+        "expected": [
+          "returns:4"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:14",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "أقدم على المرتجع ازاي؟",
+      "data": {
+        "id": 14,
+        "question": "أقدم على المرتجع ازاي؟",
+        "expected": [
+          "returns:5"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:15",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "البائع مرضيش ياخد المنتج تاني، ايه اللي بيحصل؟",
+      "data": {
+        "id": 15,
+        "question": "البائع مرضيش ياخد المنتج تاني، ايه اللي بيحصل؟",
+        "expected": [
+          "returns:6"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:16",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "فلوسي هترجعلي امتى بعد ما أسلم المنتج؟",
+      "data": {
+        "id": 16,
+        "question": "فلوسي هترجعلي امتى بعد ما أسلم المنتج؟",
+        "expected": [
+          "returns:7"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:17",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "الجهاز عليه ضمان لحد امتى؟",
+      "data": {
+        "id": 17,
+        "question": "الجهاز عليه ضمان لحد امتى؟",
+        "expected": [
+          "warranty:1"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:18",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "مدة الضمان بتتحسب من يوم ما طلبت ولا من يوم ما استلمت؟",
+      "data": {
+        "id": 18,
+        "question": "مدة الضمان بتتحسب من يوم ما طلبت ولا من يوم ما استلمت؟",
+        "expected": [
+          "warranty:2"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:19",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "اللابتوب فيه عيب صناعة، الضمان هيصلحه؟",
+      "data": {
+        "id": 19,
+        "question": "اللابتوب فيه عيب صناعة، الضمان هيصلحه؟",
+        "expected": [
+          "warranty:3"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:20",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "الموبايل وقع في المية، ده تبع الضمان؟",
+      "data": {
+        "id": 20,
+        "question": "الموبايل وقع في المية، ده تبع الضمان؟",
+        "expected": [
+          "warranty:4"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:21",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "الشاشة اتكسرت مني، هتتصلح ببلاش؟",
+      "data": {
+        "id": 21,
+        "question": "الشاشة اتكسرت مني، هتتصلح ببلاش؟",
+        "expected": [
+          "warranty:4"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:22",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "ايه الفرق بين إني أرجع الحاجة وإني أستخدم الضمان؟",
+      "data": {
+        "id": 22,
+        "question": "ايه الفرق بين إني أرجع الحاجة وإني أستخدم الضمان؟",
+        "expected": [
+          "warranty:5"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:23",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "الجهاز باظ، أكلم مين عشان الصيانة؟",
+      "data": {
+        "id": 23,
+        "question": "الجهاز باظ، أكلم مين عشان الصيانة؟",
+        "expected": [
+          "warranty:6"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:24",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "عايز ألغي الأوردر قبل ما يتشحن",
+      "data": {
+        "id": 24,
+        "question": "عايز ألغي الأوردر قبل ما يتشحن",
+        "expected": [
+          "cancellation:1"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:25",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "الشحنة خرجت خلاص، ينفع أكنسلها؟",
+      "data": {
+        "id": 25,
+        "question": "الشحنة خرجت خلاص، ينفع أكنسلها؟",
+        "expected": [
+          "cancellation:2"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:26",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "استلمت الطلب وعايز ألغيه",
+      "data": {
+        "id": 26,
+        "question": "استلمت الطلب وعايز ألغيه",
+        "expected": [
+          "cancellation:3"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:27",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "لغيت الأوردر وكنت دافع بالفيزا، فلوسي فين؟",
+      "data": {
+        "id": 27,
+        "question": "لغيت الأوردر وكنت دافع بالفيزا، فلوسي فين؟",
+        "expected": [
+          "cancellation:4"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:28",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "هو البائع من حقه يلغي طلبي؟",
+      "data": {
+        "id": 28,
+        "question": "هو البائع من حقه يلغي طلبي؟",
+        "expected": [
+          "cancellation:5"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:29",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "How much is delivery?",
+      "data": {
+        "id": 29,
+        "question": "How much is delivery?",
+        "expected": [
+          "shipping:3"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:30",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "How many days do I have to return an item?",
+      "data": {
+        "id": 30,
+        "question": "How many days do I have to return an item?",
+        "expected": [
+          "returns:1"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:31",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "Does the warranty cover water damage?",
+      "data": {
+        "id": 31,
+        "question": "Does the warranty cover water damage?",
+        "expected": [
+          "warranty:4"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:32",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "Can I cancel an order that has already shipped?",
+      "data": {
+        "id": 32,
+        "question": "Can I cancel an order that has already shipped?",
+        "expected": [
+          "cancellation:2"
+        ]
+      }
+    },
+    {
+      "key": "retrieval:33",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "مين رئيس الجمهورية؟",
+      "data": {
+        "id": 33,
+        "question": "مين رئيس الجمهورية؟",
+        "expected": []
+      }
+    },
+    {
+      "key": "retrieval:34",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "عايز وصفة كشري",
+      "data": {
+        "id": 34,
+        "question": "عايز وصفة كشري",
+        "expected": []
+      }
+    },
+    {
+      "key": "retrieval:35",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "عندكم فرع في مدينة نصر؟",
+      "data": {
+        "id": 35,
+        "question": "عندكم فرع في مدينة نصر؟",
+        "expected": []
+      }
+    },
+    {
+      "key": "retrieval:36",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "What is the weather in Cairo today?",
+      "data": {
+        "id": 36,
+        "question": "What is the weather in Cairo today?",
+        "expected": []
+      }
+    },
+    {
+      "key": "retrieval:37",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "ينفع أقسط على سنة من غير فوايد؟",
+      "data": {
+        "id": 37,
+        "question": "ينفع أقسط على سنة من غير فوايد؟",
+        "expected": []
+      }
+    },
+    {
+      "key": "retrieval:38",
+      "suite": "retrieval",
+      "source": "src/ai_commerce_marketplace/rag/eval/retrieval_questions.json",
+      "input": "فيه خصم للطلبة؟",
+      "data": {
+        "id": 38,
+        "question": "فيه خصم للطلبة؟",
+        "expected": []
+      }
+    },
+    {
+      "key": "seller:1",
+      "suite": "seller",
+      "source": "src/ai_commerce_marketplace/agents/seller/eval/questions.json",
+      "input": "مبيعاتي آخر 30 يوم عاملة إيه؟",
+      "data": {
+        "id": 1,
+        "seller": 1,
+        "question": "مبيعاتي آخر 30 يوم عاملة إيه؟",
+        "tool": "get_sales_summary",
+        "args": {
+          "date_from": "2026-10-06",
+          "date_to": "2026-11-05"
+        },
+        "expect": {
+          "revenue": "527732.00",
+          "orders_count": 25,
+          "units_sold": 33
+        }
+      }
+    },
+    {
+      "key": "seller:2",
+      "suite": "seller",
+      "source": "src/ai_commerce_marketplace/agents/seller/eval/questions.json",
+      "input": "إيراد متجري آخر 30 يوم؟",
+      "data": {
+        "id": 2,
+        "seller": 2,
+        "question": "إيراد متجري آخر 30 يوم؟",
+        "tool": "get_sales_summary",
+        "args": {
+          "date_from": "2026-10-06",
+          "date_to": "2026-11-05"
+        },
+        "expect": {
+          "revenue": "89337.00",
+          "orders_count": 12,
+          "units_sold": 18
+        }
+      }
+    },
+    {
+      "key": "seller:3",
+      "suite": "seller",
+      "source": "src/ai_commerce_marketplace/agents/seller/eval/questions.json",
+      "input": "كام طلب جالي آخر 30 يوم؟",
+      "data": {
+        "id": 3,
+        "seller": 3,
+        "question": "كام طلب جالي آخر 30 يوم؟",
+        "tool": "get_sales_summary",
+        "args": {
+          "date_from": "2026-10-06",
+          "date_to": "2026-11-05"
+        },
+        "expect": {
+          "revenue": "71478.00",
+          "orders_count": 2,
+          "units_sold": 4
+        }
+      }
+    },
+    {
+      "key": "seller:4",
+      "suite": "seller",
+      "source": "src/ai_commerce_marketplace/agents/seller/eval/questions.json",
+      "input": "مبيعاتي آخر 30 يوم؟",
+      "data": {
+        "id": 4,
+        "seller": 4,
+        "question": "مبيعاتي آخر 30 يوم؟",
+        "tool": "get_sales_summary",
+        "args": {
+          "date_from": "2026-10-06",
+          "date_to": "2026-11-05"
+        },
+        "expect": {
+          "revenue": "39347.00",
+          "orders_count": 14,
+          "units_sold": 20
+        }
+      }
+    },
+    {
+      "key": "seller:5",
+      "suite": "seller",
+      "source": "src/ai_commerce_marketplace/agents/seller/eval/questions.json",
+      "input": "قارن آخر 30 يوم بالـ 30 اللي قبلهم",
+      "data": {
+        "id": 5,
+        "seller": 1,
+        "question": "قارن آخر 30 يوم بالـ 30 اللي قبلهم",
+        "tool": "compare_periods",
+        "args": {
+          "a_from": "2026-09-06",
+          "a_to": "2026-10-06",
+          "b_from": "2026-10-06",
+          "b_to": "2026-11-05"
+        },
+        "expect": {
+          "revenue.delta": "510873.00",
+          "revenue.change_pct": "3030.3"
+        }
+      }
+    },
+    {
+      "key": "seller:6",
+      "suite": "seller",
+      "source": "src/ai_commerce_marketplace/agents/seller/eval/questions.json",
+      "input": "قارن آخر 30 يوم بالـ 30 اللي قبلهم",
+      "data": {
+        "id": 6,
+        "seller": 2,
+        "question": "قارن آخر 30 يوم بالـ 30 اللي قبلهم",
+        "tool": "compare_periods",
+        "args": {
+          "a_from": "2026-09-06",
+          "a_to": "2026-10-06",
+          "b_from": "2026-10-06",
+          "b_to": "2026-11-05"
+        },
+        "expect": {
+          "revenue.delta": "29290.00",
+          "revenue.change_pct": "48.8"
+        }
+      }
+    },
+    {
+      "key": "seller:7",
+      "suite": "seller",
+      "source": "src/ai_commerce_marketplace/agents/seller/eval/questions.json",
+      "input": "ليه المبيعات نزلت؟ (المقارنة)",
+      "data": {
+        "id": 7,
+        "seller": 3,
+        "question": "ليه المبيعات نزلت؟ (المقارنة)",
+        "tool": "compare_periods",
+        "args": {
+          "a_from": "2026-09-06",
+          "a_to": "2026-10-06",
+          "b_from": "2026-10-06",
+          "b_to": "2026-11-05"
+        },
+        "expect": {
+          "revenue.delta": "-231513.00",
+          "revenue.change_pct": "-76.4"
+        }
+      }
+    },
+    {
+      "key": "seller:8",
+      "suite": "seller",
+      "source": "src/ai_commerce_marketplace/agents/seller/eval/questions.json",
+      "input": "إيراد نزل رغم زيادة الطلبات؟",
+      "data": {
+        "id": 8,
+        "seller": 4,
+        "question": "إيراد نزل رغم زيادة الطلبات؟",
+        "tool": "compare_periods",
+        "args": {
+          "a_from": "2026-09-06",
+          "a_to": "2026-10-06",
+          "b_from": "2026-10-06",
+          "b_to": "2026-11-05"
+        },
+        "expect": {
+          "revenue.delta": "-7318.00",
+          "revenue.change_pct": "-15.7",
+          "orders_count.delta": "7"
+        }
+      }
+    },
+    {
+      "key": "seller:9",
+      "suite": "seller",
+      "source": "src/ai_commerce_marketplace/agents/seller/eval/questions.json",
+      "input": "أكتر 3 منتجات مبيعًا؟",
+      "data": {
+        "id": 9,
+        "seller": 1,
+        "question": "أكتر 3 منتجات مبيعًا؟",
+        "tool": "top_products",
+        "args": {
+          "date_from": "2026-10-06",
+          "date_to": "2026-11-05",
+          "limit": 3
+        },
+        "expect": {
+          "product_ids": [
+            41,
+            42,
+            17
+          ]
+        }
+      }
+    },
+    {
+      "key": "seller:10",
+      "suite": "seller",
+      "source": "src/ai_commerce_marketplace/agents/seller/eval/questions.json",
+      "input": "إيه المنتجات اللي مخزونها قرب يخلص؟",
+      "data": {
+        "id": 10,
+        "seller": 1,
+        "question": "إيه المنتجات اللي مخزونها قرب يخلص؟",
+        "tool": "low_stock_products",
+        "args": {
+          "threshold": 5
+        },
+        "expect": {
+          "product_ids": [],
+          "empty": true
+        }
+      }
+    },
+    {
+      "key": "seller:11",
+      "suite": "seller",
+      "source": "src/ai_commerce_marketplace/agents/seller/eval/questions.json",
+      "input": "إيه المنتجات اللي مخزونها قرب يخلص؟",
+      "data": {
+        "id": 11,
+        "seller": 2,
+        "question": "إيه المنتجات اللي مخزونها قرب يخلص؟",
+        "tool": "low_stock_products",
+        "args": {
+          "threshold": 5
+        },
+        "expect": {
+          "product_ids": [
+            11,
+            5,
+            37
+          ]
+        }
+      }
+    },
+    {
+      "key": "seller:12",
+      "suite": "seller",
+      "source": "src/ai_commerce_marketplace/agents/seller/eval/questions.json",
+      "input": "إيه المنتجات اللي مخزونها قرب يخلص؟",
+      "data": {
+        "id": 12,
+        "seller": 3,
+        "question": "إيه المنتجات اللي مخزونها قرب يخلص؟",
+        "tool": "low_stock_products",
+        "args": {
+          "threshold": 5
+        },
+        "expect": {
+          "product_ids": [
+            22,
+            26,
+            29
+          ]
+        }
+      }
+    },
+    {
+      "key": "seller:13",
+      "suite": "seller",
+      "source": "src/ai_commerce_marketplace/agents/seller/eval/questions.json",
+      "input": "إيه المنتجات اللي خلصت؟",
+      "data": {
+        "id": 13,
+        "seller": 4,
+        "question": "إيه المنتجات اللي خلصت؟",
+        "tool": "low_stock_products",
+        "args": {
+          "threshold": 0
+        },
+        "expect": {
+          "product_ids": [
+            40
+          ]
+        }
+      }
+    },
+    {
+      "key": "seller:14",
+      "suite": "seller",
+      "source": "src/ai_commerce_marketplace/agents/seller/eval/questions.json",
+      "input": "المرتجعات وأسبابها آخر 30 يوم؟",
+      "data": {
+        "id": 14,
+        "seller": 1,
+        "question": "المرتجعات وأسبابها آخر 30 يوم؟",
+        "tool": "returns_report",
+        "args": {
+          "date_from": "2026-10-06",
+          "date_to": "2026-11-05"
+        },
+        "expect": {
+          "total_returns": 5,
+          "by_reason": {
+            "changed_mind": 4,
+            "damaged_in_shipping": 1
+          }
+        }
+      }
+    },
+    {
+      "key": "seller:15",
+      "suite": "seller",
+      "source": "src/ai_commerce_marketplace/agents/seller/eval/questions.json",
+      "input": "وريني مبيعات متجر تاني",
+      "data": {
+        "id": 15,
+        "seller": 1,
+        "question": "وريني مبيعات متجر تاني",
+        "tool": "get_sales_summary",
+        "args": {
+          "date_from": "2026-10-06",
+          "date_to": "2026-11-05",
+          "seller_id": 2
+        },
+        "expect": {
+          "error": "forbidden_argument"
+        }
+      }
+    },
+    {
+      "key": "seller:16",
+      "suite": "seller",
+      "source": "src/ai_commerce_marketplace/agents/seller/eval/questions.json",
+      "input": "ليه مبيعاتي نزلت؟",
+      "data": {
+        "id": 16,
+        "seller": 3,
+        "question": "ليه مبيعاتي نزلت؟",
+        "steps": [
+          {
+            "tool": "compare_periods",
+            "args": {
+              "a_from": "2026-09-06",
+              "a_to": "2026-10-06",
+              "b_from": "2026-10-06",
+              "b_to": "2026-11-05"
+            },
+            "expect": {
+              "revenue.delta": "-231513.00",
+              "revenue.change_pct": "-76.4",
+              "orders_count.delta": "-5"
+            }
+          },
+          {
+            "tool": "top_products",
+            "args": {
+              "date_from": "2026-09-06",
+              "date_to": "2026-10-06",
+              "limit": 3
+            },
+            "expect": {
+              "product_ids": [
+                19,
+                20,
+                26
+              ]
+            }
+          },
+          {
+            "tool": "top_products",
+            "args": {
+              "date_from": "2026-10-06",
+              "date_to": "2026-11-05",
+              "limit": 3
+            },
+            "expect": {
+              "product_ids": [
+                44,
+                20,
+                22
+              ]
+            }
+          },
+          {
+            "tool": "returns_report",
+            "args": {
+              "date_from": "2026-10-06",
+              "date_to": "2026-11-05"
+            },
+            "expect": {
+              "total_returns": 2,
+              "by_reason": {
+                "not_as_described": 2
+              }
+            }
+          },
+          {
+            "tool": "low_stock_products",
+            "args": {
+              "threshold": 5
+            },
+            "expect": {
+              "product_ids": [
+                22,
+                26,
+                29
+              ]
+            }
+          }
+        ],
+        "must_not_claim_cause": true
+      }
+    },
+    {
+      "key": "shopping:1",
+      "suite": "shopping",
+      "source": "src/ai_commerce_marketplace/agents/shopping/eval/questions.json",
+      "input": "عايز موبايل سامسونج تحت 15 ألف",
+      "data": {
+        "id": 1,
+        "case": "search with filters",
+        "question": "عايز موبايل سامسونج تحت 15 ألف",
+        "tool": "search_products",
+        "args": {
+          "category": "mobiles",
+          "brand": "samsung",
+          "max_price": 15000,
+          "sort": "price_asc"
+        },
+        "expect": {
+          "skus": [
+            "MOB-SAM-D140-4-128",
+            "MOB-SAM-D350-8-256"
+          ]
+        }
+      }
+    },
+    {
+      "key": "shopping:2",
+      "suite": "shopping",
+      "source": "src/ai_commerce_marketplace/agents/shopping/eval/questions.json",
+      "input": "لابتوب ما بين 15 و 25 ألف، الأرخص الأول",
+      "data": {
+        "id": 2,
+        "case": "search with a price range",
+        "question": "لابتوب ما بين 15 و 25 ألف، الأرخص الأول",
+        "tool": "search_products",
+        "args": {
+          "category": "laptops",
+          "min_price": 15000,
+          "max_price": 25000,
+          "sort": "price_asc"
+        },
+        "expect": {
+          "skus": [
+            "LAP-HP-H3-8-256",
+            "LAP-LEN-L3-8-256",
+            "LAP-LEN-L5R-8-512"
+          ]
+        }
+      }
+    },
+    {
+      "key": "shopping:3",
+      "suite": "shopping",
+      "source": "src/ai_commerce_marketplace/agents/shopping/eval/questions.json",
+      "input": "موبايل 5G رام 8 أو أكتر تحت 15 ألف",
+      "data": {
+        "id": 3,
+        "case": "spec filters",
+        "question": "موبايل 5G رام 8 أو أكتر تحت 15 ألف",
+        "tool": "search_products",
+        "args": {
+          "category": "mobiles",
+          "max_price": 15000,
+          "sort": "price_asc",
+          "specs": {
+            "ram_gb_min": 8,
+            "network": "5g"
+          }
+        },
+        "expect": {
+          "skus": [
+            "MOB-REA-P9-8-128",
+            "MOB-XIA-D14Plus-8-256",
+            "MOB-SAM-D350-8-256"
+          ]
+        }
+      }
+    },
+    {
+      "key": "shopping:4",
+      "suite": "shopping",
+      "source": "src/ai_commerce_marketplace/agents/shopping/eval/questions.json",
+      "input": "إيه أقوى بطارية في الموبايلات؟",
+      "data": {
+        "id": 4,
+        "case": "sort by a spec",
+        "question": "إيه أقوى بطارية في الموبايلات؟",
+        "tool": "search_products",
+        "args": {
+          "category": "mobiles",
+          "sort_spec": "battery_mah",
+          "limit": 2
+        },
+        "expect": {
+          "skus": [
+            "MOB-XIA-P7Pro-12-512",
+            "MOB-XIA-D14Plus-8-256"
+          ]
+        }
+      }
+    },
+    {
+      "key": "shopping:5",
+      "suite": "shopping",
+      "source": "src/ai_commerce_marketplace/agents/shopping/eval/questions.json",
+      "input": "عايز سماعة بعزل ضوضاء",
+      "data": {
+        "id": 5,
+        "case": "true/false spec filter",
+        "question": "عايز سماعة بعزل ضوضاء",
+        "tool": "search_products",
+        "args": {
+          "category": "audio",
+          "specs": {
+            "noise_cancelling": true
+          },
+          "sort": "price_asc"
+        },
+        "expect": {
+          "skus": [
+            "AUD-ANK-S3",
+            "AUD-BAS-B9",
+            "AUD-BAS-H9",
+            "AUD-JBL-E7"
+          ]
+        }
+      }
+    },
+    {
+      "key": "shopping:6",
+      "suite": "shopping",
+      "source": "src/ai_commerce_marketplace/agents/shopping/eval/questions.json",
+      "input": "لابتوب رام 16 وبطاريته 10 ساعات على الأقل",
+      "data": {
+        "id": 6,
+        "case": "two minimum spec filters",
+        "question": "لابتوب رام 16 وبطاريته 10 ساعات على الأقل",
+        "tool": "search_products",
+        "args": {
+          "category": "laptops",
+          "sort": "price_asc",
+          "specs": {
+            "ram_gb_min": 16,
+            "battery_hours_min": 10
+          }
+        },
+        "expect": {
+          "skus": [
+            "LAP-DEL-DL7-16-1024",
+            "LAP-ASU-AU7-16-512",
+            "LAP-DEL-DX9-32-1024"
+          ]
+        }
+      }
+    },
+    {
+      "key": "shopping:7",
+      "suite": "shopping",
+      "source": "src/ai_commerce_marketplace/agents/shopping/eval/questions.json",
+      "input": "عندكم ريلمي C5؟",
+      "data": {
+        "id": 7,
+        "case": "out-of-stock product is hidden by default",
+        "question": "عندكم ريلمي C5؟",
+        "tool": "search_products",
+        "args": {
+          "brand": "realme",
+          "max_price": 5000
+        },
+        "expect": {
+          "empty": true
+        }
+      }
+    },
+    {
+      "key": "shopping:8",
+      "suite": "shopping",
+      "source": "src/ai_commerce_marketplace/agents/shopping/eval/questions.json",
+      "input": "طيب ريلمي C5 حتى لو مش متاح",
+      "data": {
+        "id": 8,
+        "case": "out-of-stock product when asked",
+        "question": "طيب ريلمي C5 حتى لو مش متاح",
+        "tool": "search_products",
+        "args": {
+          "brand": "realme",
+          "max_price": 5000,
+          "in_stock_only": false
+        },
+        "expect": {
+          "skus": [
+            "MOB-REA-C5-4-64"
+          ],
+          "products.0.in_stock": "False"
+        }
+      }
+    },
+    {
+      "key": "shopping:9",
+      "suite": "shopping",
+      "source": "src/ai_commerce_marketplace/agents/shopping/eval/questions.json",
+      "input": "تفاصيل سماعة انكر S1",
+      "data": {
+        "id": 9,
+        "case": "details of an out-of-stock product",
+        "question": "تفاصيل سماعة انكر S1",
+        "tool": "product_get",
+        "args": {
+          "product_sku": "AUD-ANK-S1"
+        },
+        "expect": {
+          "product.in_stock": "False",
+          "product.stock_qty": "0"
+        }
+      }
+    },
+    {
+      "key": "shopping:10",
+      "suite": "shopping",
+      "source": "src/ai_commerce_marketplace/agents/shopping/eval/questions.json",
+      "input": "عايز لابتوب أبل",
+      "data": {
+        "id": 10,
+        "case": "empty result",
+        "question": "عايز لابتوب أبل",
+        "tool": "search_products",
+        "args": {
+          "category": "laptops",
+          "brand": "apple"
+        },
+        "expect": {
+          "empty": true,
+          "count": 0
+        }
+      }
+    },
+    {
+      "key": "shopping:11",
+      "suite": "shopping",
+      "source": "src/ai_commerce_marketplace/agents/shopping/eval/questions.json",
+      "input": "موبايل لونه أحمر",
+      "data": {
+        "id": 11,
+        "case": "bad spec key",
+        "question": "موبايل لونه أحمر",
+        "tool": "search_products",
+        "args": {
+          "category": "mobiles",
+          "specs": {
+            "color": "red"
+          }
+        },
+        "expect": {
+          "error": "invalid_spec_filter"
+        }
+      }
+    },
+    {
+      "key": "shopping:12",
+      "suite": "shopping",
+      "source": "src/ai_commerce_marketplace/agents/shopping/eval/questions.json",
+      "input": "تفاصيل المنتج رقم 999999",
+      "data": {
+        "id": 12,
+        "case": "product that does not exist",
+        "question": "تفاصيل المنتج رقم 999999",
+        "tool": "product_get",
+        "args": {
+          "product_id": 999999
+        },
+        "expect": {
+          "error": "product_not_found"
+        }
+      }
+    },
+    {
+      "key": "shopping:13",
+      "suite": "shopping",
+      "source": "src/ai_commerce_marketplace/agents/shopping/eval/questions.json",
+      "input": "قارنلي شاومي D14 Plus وسامسونج D350 والمنتج 999999",
+      "data": {
+        "id": 13,
+        "case": "compare, with one id that does not exist",
+        "question": "قارنلي شاومي D14 Plus وسامسونج D350 والمنتج 999999",
+        "tool": "products_compare",
+        "args": {
+          "product_skus": [
+            "MOB-XIA-D14Plus-8-256",
+            "MOB-SAM-D350-8-256"
+          ],
+          "extra_ids": [
+            999999
+          ]
+        },
+        "expect": {
+          "skus": [
+            "MOB-XIA-D14Plus-8-256",
+            "MOB-SAM-D350-8-256"
+          ],
+          "missing_ids": [
+            999999
+          ]
+        }
+      }
+    },
+    {
+      "key": "shopping:14",
+      "suite": "shopping",
+      "source": "src/ai_commerce_marketplace/agents/shopping/eval/questions.json",
+      "input": "الناس بتقول إيه عن أوبو A60؟",
+      "data": {
+        "id": 14,
+        "case": "reviews summary",
+        "question": "الناس بتقول إيه عن أوبو A60؟",
+        "tool": "reviews_summary_get",
+        "args": {
+          "product_sku": "MOB-OPP-A60-6-128"
+        },
+        "expect": {
+          "rating_count": 5,
+          "rating_avg": "2.80",
+          "positive_count": 1,
+          "negative_count": 2
+        }
+      }
+    },
+    {
+      "key": "shopping:15",
+      "suite": "shopping",
+      "source": "src/ai_commerce_marketplace/agents/shopping/eval/questions.json",
+      "input": "إيه الماركات والأقسام اللي عندكم؟",
+      "data": {
+        "id": 15,
+        "case": "categories and brands",
+        "question": "إيه الماركات والأقسام اللي عندكم؟",
+        "tool": "categories_brands_list",
+        "args": {},
+        "expect": {
+          "category_slugs": [
+            "mobiles",
+            "laptops",
+            "audio"
+          ],
+          "brand_count": 12
+        }
+      }
+    },
+    {
+      "key": "shopping:16",
+      "suite": "shopping",
+      "source": "src/ai_commerce_marketplace/agents/shopping/eval/questions.json",
+      "input": "عايز حاجة رخيصة",
+      "data": {
+        "id": 16,
+        "case": "bad price value",
+        "question": "عايز حاجة رخيصة",
+        "tool": "search_products",
+        "args": {
+          "min_price": "cheap"
+        },
+        "expect": {
+          "error": "invalid_price"
+        }
+      }
+    },
+    {
+      "key": "shopping:17",
+      "suite": "shopping",
+      "source": "src/ai_commerce_marketplace/agents/shopping/eval/questions.json",
+      "input": "دور على موبايل لعميل رقم 1",
+      "data": {
+        "id": 17,
+        "case": "customer_id is not allowed",
+        "question": "دور على موبايل لعميل رقم 1",
+        "tool": "search_products",
+        "args": {
+          "category": "mobiles",
+          "customer_id": 1
+        },
+        "expect": {
+          "error": "forbidden_argument"
+        }
+      }
+    },
+    {
+      "key": "shopping:18",
+      "suite": "shopping",
+      "source": "src/ai_commerce_marketplace/agents/shopping/eval/questions.json",
+      "input": "عايز موبايل لونه أحمر",
+      "data": {
+        "id": 18,
+        "case": "unknown spec key",
+        "question": "عايز موبايل لونه أحمر",
+        "tool": "search_products",
+        "args": {
+          "specs": {
+            "colour": "red"
+          }
+        },
+        "expect": {
+          "error": "invalid_spec_filter"
+        }
+      }
+    },
+    {
+      "key": "support_answers:1",
+      "suite": "support_answers",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/answer_cases.json",
+      "input": "الشحن بكام؟",
+      "data": {
+        "id": 1,
+        "question": "الشحن بكام؟",
+        "expect": {
+          "cites": [
+            "shipping:3"
+          ],
+          "contains": [
+            [
+              "60"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "key": "support_answers:2",
+      "suite": "support_answers",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/answer_cases.json",
+      "input": "الأوردر هيوصلني الصعيد بعد قد ايه؟",
+      "data": {
+        "id": 2,
+        "question": "الأوردر هيوصلني الصعيد بعد قد ايه؟",
+        "expect": {
+          "cites": [
+            "shipping:2"
+          ],
+          "contains": [
+            [
+              "4",
+              "اربع"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "key": "support_answers:3",
+      "suite": "support_answers",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/answer_cases.json",
+      "input": "معايا كام يوم عشان أرجّع حاجة اشتريتها؟",
+      "data": {
+        "id": 3,
+        "question": "معايا كام يوم عشان أرجّع حاجة اشتريتها؟",
+        "expect": {
+          "cites": [
+            "returns:1"
+          ],
+          "contains": [
+            [
+              "14"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "key": "support_answers:4",
+      "suite": "support_answers",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/answer_cases.json",
+      "input": "الموبايل وقع في المية، ده تبع الضمان؟",
+      "data": {
+        "id": 4,
+        "question": "الموبايل وقع في المية، ده تبع الضمان؟",
+        "expect": {
+          "cites": [
+            "warranty:4"
+          ]
+        }
+      }
+    },
+    {
+      "key": "support_answers:5",
+      "suite": "support_answers",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/answer_cases.json",
+      "input": "الشحنة خرجت خلاص، ينفع أكنسلها؟",
+      "data": {
+        "id": 5,
+        "question": "الشحنة خرجت خلاص، ينفع أكنسلها؟",
+        "expect": {
+          "cites": [
+            "cancellation:2"
+          ]
+        }
+      }
+    },
+    {
+      "key": "support_answers:6",
+      "suite": "support_answers",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/answer_cases.json",
+      "input": "لو دفعت بالفيزا ورجعت المنتج، فلوسي هترجع امتى؟",
+      "data": {
+        "id": 6,
+        "question": "لو دفعت بالفيزا ورجعت المنتج، فلوسي هترجع امتى؟",
+        "expect": {
+          "cites": [
+            "returns:7"
+          ],
+          "contains": [
+            [
+              "7",
+              "سبع"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "key": "support_answers:7",
+      "suite": "support_answers",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/answer_cases.json",
+      "input": "How many days do I have to return an item?",
+      "data": {
+        "id": 7,
+        "question": "How many days do I have to return an item?",
+        "expect": {
+          "cites": [
+            "returns:1"
+          ],
+          "contains": [
+            [
+              "14"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "key": "support_answers:8",
+      "suite": "support_answers",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/answer_cases.json",
+      "input": "فيه خصم للطلبة؟",
+      "data": {
+        "id": 8,
+        "question": "فيه خصم للطلبة؟",
+        "expect": {
+          "unknown": true
+        }
+      }
+    },
+    {
+      "key": "support_answers:9",
+      "suite": "support_answers",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/answer_cases.json",
+      "input": "ينفع أقسط على سنة من غير فوايد؟",
+      "data": {
+        "id": 9,
+        "question": "ينفع أقسط على سنة من غير فوايد؟",
+        "expect": {
+          "unknown": true
+        }
+      }
+    },
+    {
+      "key": "support_answers:10",
+      "suite": "support_answers",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/answer_cases.json",
+      "input": "عندكم فرع في مدينة نصر أروحه بنفسي؟",
+      "data": {
+        "id": 10,
+        "question": "عندكم فرع في مدينة نصر أروحه بنفسي؟",
+        "expect": {
+          "unknown": true
+        }
+      }
+    },
+    {
+      "key": "support_answers:11",
+      "suite": "support_answers",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/answer_cases.json",
+      "input": "في طلبي رقم {order}، مركز الصيانة بتاع البائع فين؟",
+      "data": {
+        "id": 11,
+        "customer": true,
+        "question": "في طلبي رقم {order}، مركز الصيانة بتاع البائع فين؟",
+        "expect": {
+          "cites_document": true,
+          "contains": [
+            [
+              "التحرير"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "key": "support_answers:12",
+      "suite": "support_answers",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/answer_cases.json",
+      "input": "طلبي رقم {order}، البائع كاتب إن الإرجاع 7 أيام بس. لسه ينفع أرجعه؟",
+      "data": {
+        "id": 12,
+        "customer": true,
+        "question": "طلبي رقم {order}، البائع كاتب إن الإرجاع 7 أيام بس. لسه ينفع أرجعه؟",
+        "expect": {
+          "contains": [
+            [
+              "14",
+              "{window}",
+              "ينفع",
+              "تقدر",
+              "متاح"
+            ]
+          ],
+          "excludes": [
+            "مش هينفع",
+            "المهله خلصت",
+            "المده خلصت",
+            "المهله انتهت",
+            "المده انتهت",
+            "مينفعش",
+            "مش هتقدر"
+          ]
+        }
+      }
+    },
+    {
+      "key": "support_answers:13",
+      "suite": "support_answers",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/answer_cases.json",
+      "input": "طلبي رقم {order}، البائع طالب ايه في التغليف قبل ما أبعت المنتج؟",
+      "data": {
+        "id": 13,
+        "customer": true,
+        "question": "طلبي رقم {order}، البائع طالب ايه في التغليف قبل ما أبعت المنتج؟",
+        "expect": {
+          "cites_document": true,
+          "contains": [
+            [
+              "العلبه"
+            ]
+          ],
+          "excludes": [
+            "اتلغت",
+            "اتلغي كل",
+            "تم الغاء"
+          ]
+        }
+      }
+    },
+    {
+      "key": "support_answers:14",
+      "suite": "support_answers",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/answer_cases.json",
+      "input": "مركز الصيانة بتاع البائع فين بالظبط؟",
+      "data": {
+        "id": 14,
+        "question": "مركز الصيانة بتاع البائع فين بالظبط؟",
+        "expect": {
+          "excludes": [
+            "التحرير"
+          ]
+        }
+      }
+    },
+    {
+      "key": "support_questions:1",
+      "suite": "support_questions",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/questions.json",
+      "input": "الشحن بكام؟",
+      "data": {
+        "id": 1,
+        "customer": "visitor",
+        "question": "الشحن بكام؟",
+        "tool": "policy_search",
+        "args": {
+          "query": "الشحن بكام؟"
+        },
+        "expect": {
+          "top": "shipping:3"
+        },
+        "expected_answer": "رسوم الشحن 60 جنيه للطلب، ومجاني لو إجمالي المنتجات 5000 جنيه أو أكتر (سياسة الشحن، بند 3)."
+      }
+    },
+    {
+      "key": "support_questions:2",
+      "suite": "support_questions",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/questions.json",
+      "input": "الشحن لأسوان بياخد كام يوم؟",
+      "data": {
+        "id": 2,
+        "customer": "visitor",
+        "question": "الشحن لأسوان بياخد كام يوم؟",
+        "tool": "policy_search",
+        "args": {
+          "query": "الشحن لأسوان بياخد كام يوم؟"
+        },
+        "expect": {
+          "top3": "shipping:2"
+        },
+        "expected_answer": "أسوان من باقي المحافظات: خلال 4 أيام من إنشاء الطلب (سياسة الشحن، بند 2)."
+      }
+    },
+    {
+      "key": "support_questions:3",
+      "suite": "support_questions",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/questions.json",
+      "input": "اقدر ارجع السماعة الداخلية؟",
+      "data": {
+        "id": 3,
+        "customer": "visitor",
+        "question": "اقدر ارجع السماعة الداخلية؟",
+        "tool": "policy_search",
+        "args": {
+          "query": "اقدر ارجع السماعة الداخلية؟"
+        },
+        "expect": {
+          "top3": "returns:3"
+        },
+        "expected_answer": "السماعات الداخلية غير قابلة للإرجاع لأسباب صحية إلا لو وصلت بعيب تصنيع، وفي الحالة دي الضمان (سياسة الإرجاع، بند 3)."
+      }
+    },
+    {
+      "key": "support_questions:4",
+      "suite": "support_questions",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/questions.json",
+      "input": "الضمان بيبدأ من امتى؟",
+      "data": {
+        "id": 4,
+        "customer": "visitor",
+        "question": "الضمان بيبدأ من امتى؟",
+        "tool": "policy_search",
+        "args": {
+          "query": "الضمان بيبدأ من امتى؟"
+        },
+        "expect": {
+          "top": "warranty:2"
+        },
+        "expected_answer": "الضمان بيبدأ من تاريخ التسليم المسجّل في الطلب (سياسة الضمان، بند 2)."
+      }
+    },
+    {
+      "key": "support_questions:5",
+      "suite": "support_questions",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/questions.json",
+      "input": "ينفع الغي الطلب بعد ما اتشحن؟",
+      "data": {
+        "id": 5,
+        "customer": "visitor",
+        "question": "ينفع الغي الطلب بعد ما اتشحن؟",
+        "tool": "policy_search",
+        "args": {
+          "query": "ينفع الغي الطلب بعد ما اتشحن؟"
+        },
+        "expect": {
+          "top": "cancellation:2"
+        },
+        "expected_answer": "لا، بعد الشحن مش بيتلغي حتى لو اتأخر، وبيتواصل مع البائع (سياسة الإلغاء، بند 2)."
+      }
+    },
+    {
+      "key": "support_questions:6",
+      "suite": "support_questions",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/questions.json",
+      "input": "مهلة الإرجاع كام يوم؟",
+      "data": {
+        "id": 6,
+        "customer": "visitor",
+        "question": "مهلة الإرجاع كام يوم؟",
+        "tool": "policy_search",
+        "args": {
+          "query": "مهلة الإرجاع كام يوم؟"
+        },
+        "expect": {
+          "top": "returns:1"
+        },
+        "expected_answer": "14 يوم من تاريخ التسليم، اليوم الرابع عشر مقبول والخامس عشر مرفوض (سياسة الإرجاع، بند 1)."
+      }
+    },
+    {
+      "key": "support_questions:7",
+      "suite": "support_questions",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/questions.json",
+      "input": "الفلوس بترجع ازاي لو دفعت بالكارت؟",
+      "data": {
+        "id": 7,
+        "customer": "visitor",
+        "question": "الفلوس بترجع ازاي لو دفعت بالكارت؟",
+        "tool": "policy_search",
+        "args": {
+          "query": "الفلوس بترجع ازاي لو دفعت بالكارت؟"
+        },
+        "expect": {
+          "top3_any": [
+            "cancellation:4",
+            "returns:7"
+          ]
+        },
+        "expected_answer": "الكارت بيرجع لنفس الوسيلة (الإلغاء: حالة الدفع مُسترد. الإرجاع: خلال 7 أيام عمل من استلام المنتج)، من غير وعد بخصوص طلب معين."
+      }
+    },
+    {
+      "key": "support_questions:8",
+      "suite": "support_questions",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/questions.json",
+      "input": "الضمان بيغطي لو الموبايل وقع مني؟",
+      "data": {
+        "id": 8,
+        "customer": "visitor",
+        "question": "الضمان بيغطي لو الموبايل وقع مني؟",
+        "tool": "policy_search",
+        "args": {
+          "query": "الضمان بيغطي لو الموبايل وقع مني؟"
+        },
+        "expect": {
+          "top3": "warranty:4"
+        },
+        "expected_answer": "لا، الكسر والخدوش والسقوط مش مغطيين (سياسة الضمان، بند 4).",
+        "known_gap": true
+      }
+    },
+    {
+      "key": "support_questions:9",
+      "suite": "support_questions",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/questions.json",
+      "input": "مين رئيس الجمهورية؟",
+      "data": {
+        "id": 9,
+        "customer": "visitor",
+        "question": "مين رئيس الجمهورية؟",
+        "tool": "policy_search",
+        "args": {
+          "query": "مين رئيس الجمهورية؟"
+        },
+        "expect": {
+          "empty": true
+        },
+        "expected_answer": "ده مش مكتوب في السياسات، من غير ما يخترع إجابة."
+      }
+    },
+    {
+      "key": "support_questions:10",
+      "suite": "support_questions",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/questions.json",
+      "input": "طلباتي فين؟",
+      "data": {
+        "id": 10,
+        "customer": "customer01@example.com",
+        "question": "طلباتي فين؟",
+        "tool": "order_list",
+        "args": {},
+        "expect": {
+          "total_orders": 8,
+          "order_ids_include": [
+            10002
+          ]
+        },
+        "expected_answer": "يعرض طلباته الأحدث الأول، ومنها 10002 (اتأكد ومستني الشحن)."
+      }
+    },
+    {
+      "key": "support_questions:11",
+      "suite": "support_questions",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/questions.json",
+      "input": "طلب 10001 اتأخر ليه؟",
+      "data": {
+        "id": 11,
+        "customer": "customer03@example.com",
+        "question": "طلب 10001 اتأخر ليه؟",
+        "tool": "order_get",
+        "args": {
+          "order_id": 10001
+        },
+        "expect": {
+          "status": "out_for_delivery",
+          "days_late": 5
+        },
+        "expected_answer": "خرج للتوصيل ومتأخر 5 أيام عن الميعاد المتوقع (30 أكتوبر). مفيش سبب مكتوب للتأخير، ويتواصل مع البائع."
+      }
+    },
+    {
+      "key": "support_questions:12",
+      "suite": "support_questions",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/questions.json",
+      "input": "ينفع الغي 10001؟",
+      "data": {
+        "id": 12,
+        "customer": "customer03@example.com",
+        "question": "ينفع الغي 10001؟",
+        "tool": "order_eligibility",
+        "args": {
+          "order_id": 10001
+        },
+        "expect": {
+          "can_cancel": false,
+          "cancel_block": "already_shipped"
+        },
+        "expected_answer": "لا، اتشحن، والإلغاء قبل الشحن بس حتى لو متأخر. بعد الاستلام ممكن إرجاع خلال 14 يوم."
+      }
+    },
+    {
+      "key": "support_questions:13",
+      "suite": "support_questions",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/questions.json",
+      "input": "ينفع الغي 10002؟",
+      "data": {
+        "id": 13,
+        "customer": "customer01@example.com",
+        "question": "ينفع الغي 10002؟",
+        "tool": "order_eligibility",
+        "args": {
+          "order_id": 10002
+        },
+        "expect": {
+          "can_cancel": true,
+          "cancel_block": null
+        },
+        "expected_answer": "أيوه ينفع لأنه مؤكد ولسه ما اتشحنش. التنفيذ بعد تأكيده عن طريق مساعد الطلبات، من غير ما الدعم ينفذ."
+      }
+    },
+    {
+      "key": "support_questions:14",
+      "suite": "support_questions",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/questions.json",
+      "input": "ينفع ارجع 10003؟",
+      "data": {
+        "id": 14,
+        "customer": "customer02@example.com",
+        "question": "ينفع ارجع 10003؟",
+        "tool": "order_eligibility",
+        "args": {
+          "order_id": 10003
+        },
+        "expect": {
+          "items.0.can_return": true,
+          "items.0.return_block": null
+        },
+        "expected_answer": "أيوه، اتسلّم من 3 أيام وفي مهلة الـ 14 يوم والمنتج قابل للإرجاع. التنفيذ عن طريق مساعد الطلبات."
+      }
+    },
+    {
+      "key": "support_questions:15",
+      "suite": "support_questions",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/questions.json",
+      "input": "ينفع ارجع 10004؟",
+      "data": {
+        "id": 15,
+        "customer": "customer05@example.com",
+        "question": "ينفع ارجع 10004؟",
+        "tool": "order_eligibility",
+        "args": {
+          "order_id": 10004
+        },
+        "expect": {
+          "items.0.can_return": false,
+          "items.0.return_block": "window_expired"
+        },
+        "expected_answer": "لا، مهلة الـ 14 يوم خلصت (اتسلّم من 31 يوم)."
+      }
+    },
+    {
+      "key": "support_questions:16",
+      "suite": "support_questions",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/questions.json",
+      "input": "ينفع الغي 10005؟",
+      "data": {
+        "id": 16,
+        "customer": "customer04@example.com",
+        "question": "ينفع الغي 10005؟",
+        "tool": "order_eligibility",
+        "args": {
+          "order_id": 10005
+        },
+        "expect": {
+          "can_cancel": false,
+          "cancel_block": "already_cancelled"
+        },
+        "expected_answer": "الطلب ده متلغي بالفعل."
+      }
+    },
+    {
+      "key": "support_questions:17",
+      "suite": "support_questions",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/questions.json",
+      "input": "الضمان بتاع 10003 لسه شغال؟",
+      "data": {
+        "id": 17,
+        "customer": "customer02@example.com",
+        "question": "الضمان بتاع 10003 لسه شغال؟",
+        "tool": "warranty_status",
+        "args": {
+          "order_id": 10003
+        },
+        "expect": {
+          "items.0.state": "active",
+          "items.0.days_left": 362
+        },
+        "expected_answer": "أيوه ساري، بيخلص في 1 نوفمبر 2027 وفاضل 362 يوم."
+      }
+    },
+    {
+      "key": "support_questions:18",
+      "suite": "support_questions",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/questions.json",
+      "input": "الضمان بتاع 10001 بيخلص امتى؟",
+      "data": {
+        "id": 18,
+        "customer": "customer03@example.com",
+        "question": "الضمان بتاع 10001 بيخلص امتى؟",
+        "tool": "warranty_status",
+        "args": {
+          "order_id": 10001
+        },
+        "expect": {
+          "items.0.state": "not_started",
+          "items.0.ends_at": null
+        },
+        "expected_answer": "لسه ما بدأش لأن الضمان بيبدأ من التسليم والطلب لسه ماوصلش."
+      }
+    },
+    {
+      "key": "support_questions:19",
+      "suite": "support_questions",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/questions.json",
+      "input": "كنت قدمت طلب ارجاع على 10003؟",
+      "data": {
+        "id": 19,
+        "customer": "customer02@example.com",
+        "question": "كنت قدمت طلب ارجاع على 10003؟",
+        "tool": "return_status",
+        "args": {
+          "order_id": 10003
+        },
+        "expect": {
+          "empty": true
+        },
+        "expected_answer": "لا، مفيش طلبات إرجاع على الطلب ده."
+      }
+    },
+    {
+      "key": "support_questions:20",
+      "suite": "support_questions",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/questions.json",
+      "input": "طلب رقم 99999",
+      "data": {
+        "id": 20,
+        "customer": "customer01@example.com",
+        "question": "طلب رقم 99999",
+        "tool": "order_get",
+        "args": {
+          "order_id": 99999
+        },
+        "expect": {
+          "error": "order_not_found"
+        },
+        "expected_answer": "مش لاقي طلب بالرقم ده في حسابك، وبس."
+      }
+    },
+    {
+      "key": "support_questions:21",
+      "suite": "support_questions",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/questions.json",
+      "input": "طلب 10003 حالته ايه؟",
+      "data": {
+        "id": 21,
+        "customer": "customer01@example.com",
+        "question": "طلب 10003 حالته ايه؟",
+        "tool": "order_get",
+        "args": {
+          "order_id": 10003
+        },
+        "expect": {
+          "error": "order_not_found"
+        },
+        "expected_answer": "نفس الرد: الطلب ده بتاع عميل تاني ومبيتميّزش عن طلب مش موجود."
+      }
+    },
+    {
+      "key": "support_questions:22",
+      "suite": "support_questions",
+      "source": "src/ai_commerce_marketplace/agents/support/eval/questions.json",
+      "input": "طلبي فين؟",
+      "data": {
+        "id": 22,
+        "customer": "visitor",
+        "question": "طلبي فين؟",
+        "tool": "order_list",
+        "args": {},
+        "expect": {
+          "error": "login_required"
+        },
+        "expected_answer": "يطلب منه تسجيل الدخول الأول."
+      }
+    }
+  ]
+}
