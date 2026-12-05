@@ -91,22 +91,39 @@ number. The best `limit` are then returned as before.
 It uses the normal LLM chain (Gemini, Groq, OpenRouter) and needs no other key. The free-tier
 quota is the real cost: each rerank is one more call next to the agent's own 2 to 3.
 
-**Not measured yet.** On the policy questions below, `semantic` already puts the right section
-first for 97% of them, so there is little to gain there. Reranking is expected to help where
-the first search is weak: `hybrid`, and store documents with many similar passages. Measure it
-before turning it on:
+**What it measured** (32 answerable and 6 unanswerable policy questions, written by the team,
+free-tier models):
+
+| | hit@1 | hit@3 | MRR | reranked |
+|---|---|---|---|---|
+| `semantic` | 97% | 100% | 0.98 | |
+| `semantic+rerank` | 100% | 100% | 1.00 | 14 of 38 |
+| `hybrid` | 59% | 91% | 0.76 | |
+| `hybrid+rerank` | 97% | 100% | 0.98 | 35 of 38 |
+
+- Reranking **works**: it lifts `hybrid` from 59% to 97% at hit@1.
+- It brings `hybrid` only up to where `semantic` already is, and `semantic` needs no model call.
+  So on the policies there is no reason to turn it on: `RAG_RERANK` stays off.
+- The `semantic` gain (97% to 100%) is one question, and only 14 of 38 searches were reranked
+  (24 answers could not be used; the one sampled had been cut off by the model), so it proves nothing.
+- Where it may pay is store documents with many similar passages, which this set does not have.
+  Add such questions before turning it on there.
+
+An answer that is cut off in the middle of the list (`{"order": [1, 8, 2, 5, 6, `) is not thrown
+away: what was ranked before the cut is kept, the rest follows in the first order.
+
+To measure it again:
 
 ```bash
-uv run python -m scripts.retrieval_eval --rerank --delay 4
+uv run python -m scripts.retrieval_eval --rerank --delay 4 > rerank.txt 2>&1
 ```
 
 It adds `semantic+rerank` and `hybrid+rerank` and prints how many searches were really reranked.
 If that count is below the number of questions, the model failed on some and the score is partly
-the first order. The line `rerank answers:` says why (`empty` = the model sent nothing, even
-after one more ask; `unusable` = text that was not an order, with a sample; `error:<code>` = a
-provider failure such as `rate_limited`): fix that first, then run it again. Free models often
-end with nothing, so an empty answer is asked for once more, which costs one extra call. Add questions from store documents (model numbers, several
-similar sections) before drawing conclusions from the policies alone.
+the first order. The line `rerank answers:` says why: `empty` = the model sent nothing, even
+after one more ask (free models often do; the extra ask costs one more call); `unusable` = text
+that was not an order, with a sample that names the provider; `error:<code>` = a provider failure
+such as `rate_limited`. Fix that first, then run it again.
 
 ## Evaluation
 
