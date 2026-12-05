@@ -19,6 +19,7 @@ are searched), so it is off unless ``RAG_RERANK=true`` (docs/rag-retrieval.md).
 import json
 import logging
 import re
+from collections import Counter
 from collections.abc import Sequence
 from typing import Protocol
 
@@ -28,6 +29,8 @@ logger = logging.getLogger(__name__)
 
 Passage = tuple[str, str]  # (title, text)
 MAX_PASSAGE_CHARS = 700  # enough for the answer, small enough for ten passages in one call
+# The answer is a short JSON, but a model that thinks first spends its tokens on that: leave room.
+MAX_TOKENS = 600
 
 
 class Reranker(Protocol):
@@ -88,17 +91,39 @@ def parse_order(text: str, count: int) -> list[int] | None:
 
 
 class LLMReranker:
+    """Asks the model for an order, and keeps count of how each ask ended.
+
+    ``outcomes`` says why the first order stayed when it did ("empty", "unusable",
+    "error:<code>"), so a run where reranking mostly did not happen shows why.
+    """
+
     def __init__(self, llm: LLMClient) -> None:
         self.llm = llm
+        self.outcomes: Counter[str] = Counter()
+        self.sample = ""  # the last answer that could not be used
 
     def order(self, question: str, passages: Sequence[Passage]) -> list[int] | None:
         if len(passages) < 2:
             return None
-        try:
-            reply = self.llm.chat(
-                build_messages(question, passages), temperature=0.0, max_tokens=200
-            )
-        except LLMError as e:
-            logger.warning("Reranking failed (%s): the first order stays", e.code)
+        messages = build_messages(question, passages)
+        reply_text = ""
+        for _ in range(2):  # a free model sometimes ends with nothing: ask once more
+            try:
+                reply = self.llm.chat(messages, temperature=0.0, max_tokens=MAX_TOKENS)
+            except LLMError as e:
+                logger.warning("Reranking failed (%s): the first order stays", e.code)
+                self.outcomes[f"error:{e.code}"] += 1
+                return None
+            reply_text = reply.text
+            if reply_text.strip():
+                break
+        if not reply_text.strip():
+            self.outcomes["empty"] += 1
             return None
-        return parse_order(reply.text, len(passages))
+        order = parse_order(reply_text, len(passages))
+        if order is None:
+            self.outcomes["unusable"] += 1
+            self.sample = reply_text[:120]
+            return None
+        self.outcomes["ok"] += 1
+        return order

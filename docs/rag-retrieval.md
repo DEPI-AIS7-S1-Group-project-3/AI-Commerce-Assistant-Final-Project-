@@ -102,7 +102,10 @@ uv run python -m scripts.retrieval_eval --rerank --delay 4
 
 It adds `semantic+rerank` and `hybrid+rerank` and prints how many searches were really reranked.
 If that count is below the number of questions, the model failed on some and the score is partly
-the first order: run it again. Add questions from store documents (model numbers, several
+the first order. The line `rerank answers:` says why (`empty` = the model sent nothing, even
+after one more ask; `unusable` = text that was not an order, with a sample; `error:<code>` = a
+provider failure such as `rate_limited`): fix that first, then run it again. Free models often
+end with nothing, so an empty answer is asked for once more, which costs one extra call. Add questions from store documents (model numbers, several
 similar sections) before drawing conclusions from the policies alone.
 
 ## Evaluation
