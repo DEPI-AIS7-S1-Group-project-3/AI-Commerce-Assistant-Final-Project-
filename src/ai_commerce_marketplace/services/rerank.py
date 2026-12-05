@@ -64,20 +64,36 @@ def build_messages(question: str, passages: Sequence[Passage]) -> list[Message]:
     return [Message("system", SYSTEM), Message("user", f"Question: {question}\n\n{body}")]
 
 
+def _raw_order(text: str) -> list[object] | None:
+    """The list after "order", also from an answer that was cut off in the middle of it.
+
+    The first real run had models stop after ``{"order": [1, 8, 2, 5, 6, ``. What they ranked
+    before that is still a usable start, so it is kept; a last number with no ``,`` or ``]``
+    after it may be cut ("1" of "10"), so it is dropped.
+    """
+    match = re.search(r"\{.*\}", text, re.S)
+    if match:
+        try:
+            raw = json.loads(match.group(0)).get("order")
+        except (ValueError, AttributeError):
+            raw = None
+        if isinstance(raw, list):
+            return raw
+    cut = re.search(r'"order"\s*:\s*\[([^\]]*)$', text)
+    if not cut:
+        return None
+    numbers = re.findall(r"\d+\s*(?=,)", cut.group(1))  # only numbers followed by a comma
+    return [int(n) for n in numbers] or None
+
+
 def parse_order(text: str, count: int) -> list[int] | None:
     """The model's order as positions from 0 covering every passage, or None if unusable.
 
     Numbers that are not a passage, and repeats, are ignored. A passage the model left out goes
     after the ones it ranked, in its first position, so a short answer still gives a full order.
     """
-    match = re.search(r"\{.*\}", text, re.S)
-    if not match:
-        return None
-    try:
-        raw = json.loads(match.group(0)).get("order")
-    except (ValueError, AttributeError):
-        return None
-    if not isinstance(raw, list):
+    raw = _raw_order(text)
+    if raw is None:
         return None
     chosen: list[int] = []
     for value in raw:
@@ -123,7 +139,7 @@ class LLMReranker:
         order = parse_order(reply_text, len(passages))
         if order is None:
             self.outcomes["unusable"] += 1
-            self.sample = reply_text[:120]
+            self.sample = f"[{reply.provider}] {reply_text[:120]}"
             return None
         self.outcomes["ok"] += 1
         return order
