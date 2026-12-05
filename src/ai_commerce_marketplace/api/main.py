@@ -1,3 +1,4 @@
+import logging
 import uuid
 from pathlib import Path
 from typing import Any
@@ -29,6 +30,8 @@ from ai_commerce_marketplace.core.exceptions import AppError
 
 # Repo-root static/ folder: seeded product images live at /static/products/<sku>-<n>.svg
 STATIC_DIR = Path(__file__).resolve().parents[3] / "static"
+
+log = logging.getLogger(__name__)
 
 
 def _error(
@@ -65,6 +68,14 @@ def create_app() -> FastAPI:
         try:
             response = await call_next(request)
         except Exception:
+            # Log the traceback on the server, with the request ID to find it by. The path
+            # is logged without the query string, which can hold personal data.
+            log.exception(
+                "Unhandled error on %s %s (request %s)",
+                request.method,
+                request.url.path,
+                request.state.request_id,
+            )
             # Never leak stack traces or internal details to the client.
             return _error(request, 500, "internal_error", "An unexpected error occurred")
         response.headers["X-Request-ID"] = request.state.request_id
