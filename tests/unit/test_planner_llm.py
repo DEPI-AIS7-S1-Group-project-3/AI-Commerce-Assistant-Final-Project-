@@ -102,7 +102,7 @@ def test_tasks_of_one_agent_are_joined():
     )
     assert shape(parse(text, MESSAGE, "customer")) == [
         ("shopping", "ايه الفرق بين الموبايلين دول", ()),
-        ("support", "وايه ضمانهم", ()),
+        ("support", "وايه ضمانهم", ("t1",)),  # "ضمانهم" points back at the phones
     ]
 
 
@@ -145,7 +145,7 @@ def test_a_bare_label_still_chooses_the_agent():
 @pytest.mark.parametrize(
     ("message", "expected"),
     [
-        (MESSAGE, True),  # "ايه الفرق بين الموبايلين دول" is not a wording the rules know
+        (MESSAGE, False),  # "الفرق بين" is a comparison and "ضمانهم" a warranty: rules place both
         ("show me a phone under 9000 then what is the return policy", False),  # rules place it
         ("عايز موبايل وسعره كام", False),  # both parts shopping
         ("الشحن بكام والضمان كام سنة", False),  # both parts support

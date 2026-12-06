@@ -133,7 +133,9 @@ run time.
 
 - The planner is keyword rules plus an optional model proposal in `hybrid` mode. Messages the
   rules cannot place and `suspect` does not flag are answered by one agent. English is weaker
-  than Egyptian Arabic. The known cases are marked `known_gap` in `router/eval/plans.json`.
+  than Egyptian Arabic. A case the rules get wrong is marked `known_gap` in
+  `router/eval/plans.json`; none is marked now, since the four open ones were placed by rules.
+  A new wording that the rules miss should be added as a case with `known_gap` first.
 - The labelled messages were written by the planner's author and some were used to tune it: the
   score shows no regression, not accuracy on real customers' messages.
 - A compound message costs the sum of its agents' calls (about 2 to 3 each) against a free-tier

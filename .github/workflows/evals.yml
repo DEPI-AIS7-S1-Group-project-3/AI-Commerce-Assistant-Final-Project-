@@ -1,0 +1,36 @@
+name: evals
+
+# The routing evaluations need no model key and no database, so they run on every push and
+# pull request. A change that breaks the planner or the rules fails here, with the scores printed.
+# Live evaluations (support answers, retrieval, orchestration) need model keys and spend quota,
+# so they are not run here.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  routing:
+    runs-on: ubuntu-latest
+    env:
+      # The offline scripts import the settings, which need a database URL. Nothing connects to
+      # it: the routing checks use the dataset file and the keyword rules only.
+      DATABASE_URL: postgresql+psycopg://unused:unused@localhost:5432/unused
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - name: The combined dataset matches its sources
+        run: uv run python -m scripts.build_eval_dataset --check
+      - name: Routing gate
+        run: uv run python -m scripts.eval_gate
+      - name: Evaluation report (routing only)
+        run: uv run python -m scripts.evaluation_report --no-langfuse --out eval-report.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evaluation-report
+          path: eval-report.md

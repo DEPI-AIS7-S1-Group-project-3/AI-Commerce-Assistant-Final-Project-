@@ -13,7 +13,7 @@ jobs:
         image: postgres:16
         env:
           POSTGRES_USER: app
-          POSTGRES_PASSWORD: app_dev_password
+          POSTGRES_PASSWORD: ${{ secrets.TEST_DB_PASSWORD }}
           POSTGRES_DB: ai_commerce_test
         ports:
           - 5432:5432
@@ -23,7 +23,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      TEST_DATABASE_URL: postgresql+psycopg://app:app_dev_password@localhost:5432/ai_commerce_test
+      TEST_DATABASE_URL: postgresql+psycopg://app:${{ secrets.TEST_DB_PASSWORD }}@localhost:5432/ai_commerce_test
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5

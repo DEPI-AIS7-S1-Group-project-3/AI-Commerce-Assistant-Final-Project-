@@ -52,9 +52,11 @@ _SUPPORT = (
     "شحن",
     "توصيل",
     "بيوصل",
+    "بتوصل",
     "هيوصل",
     "وصل",
     "فين طلبي",
+    "فين وصلت",  # "where did it get to": tracking the order
     "طلبي",
     "طلباتي",
     "الطلب",
@@ -102,9 +104,11 @@ _SHOPPING = (
     "احسن",
     "قارن",
     "مقارنه",
+    "الفرق بين",  # "the difference between X and Y" is a comparison
     "رشح",
     "ترشيح",
     "اقترح",
+    "اشهر ماركه",  # "the best-known brand": a phrase, since "اشهر" alone also means months
     "موبايل",
     "لابتوب",
     "سماعه",
@@ -120,6 +124,7 @@ _SHOPPING = (
     "تقييمات",
     "مواصفات",
     "اشتري",
+    "خصومات",
     "تابلت",
     "ميزانيه",
     "buy",
@@ -161,6 +166,7 @@ _REQUEST = {"عايز", "عاوز"}
 # Product names say what the question is about, not what the customer wants to do.
 _NOUNS = {
     "موبايل",
+    "هواتف",
     "لابتوب",
     "لاب",
     "لابات",
@@ -228,8 +234,9 @@ def route(message: str, role: Role, last_agent: Agent | None = None) -> Decision
         return Decision("support", "rule", f"action:{action[0]} (visitor)")
 
     if action:
-        # "what is the cancellation policy" is a question about rules, not a request.
-        if "سياسه" in policy or "policy" in policy or "شروط" in policy:
+        # "what is the cancellation policy" is a question about rules, not a request. So is
+        # "can I return it": "ينفع" (is it allowed) asks what the rules say before any change.
+        if {"سياسه", "policy", "شروط", "ينفع"} & set(policy):
             return Decision("support", "rule", "policy question")
         if has_number or not (shopping and not support):
             return Decision("order_actions", "rule", f"action:{action[0]}")
