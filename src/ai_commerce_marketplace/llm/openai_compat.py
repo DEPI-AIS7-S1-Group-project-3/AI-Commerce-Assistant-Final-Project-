@@ -50,6 +50,7 @@ class OpenAICompatClient(HTTPProvider):
         timeout: float = DEFAULT_TIMEOUT_S,
         http: httpx.Client | None = None,
         max_tokens_field: str = "max_tokens",  # OpenAI itself wants max_completion_tokens
+        reasoning_effort: str | None = None,
         send_temperature: bool = True,  # OpenAI's newer models reject anything but the default
     ):
         super().__init__(
@@ -58,6 +59,7 @@ class OpenAICompatClient(HTTPProvider):
         self.name = name
         self.max_tokens_field = max_tokens_field
         self.send_temperature = send_temperature
+        self.reasoning_effort = reasoning_effort
 
     def chat(
         self,
@@ -87,6 +89,8 @@ class OpenAICompatClient(HTTPProvider):
                 for t in tools
             ]
             payload["tool_choice"] = "auto"
+            if self.reasoning_effort is not None:
+                payload["reasoning_effort"] = self.reasoning_effort
         data = self._post(
             f"{self.base_url}/chat/completions",
             {"Authorization": f"Bearer {self.api_key}"},
