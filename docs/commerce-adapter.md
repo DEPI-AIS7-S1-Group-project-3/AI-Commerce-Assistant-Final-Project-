@@ -2,6 +2,7 @@
 
 Agents read store data through a `CommerceAdapter`. The platform behind it (our own database
 today, Shopify or WooCommerce later) is hidden. The adapter is read-only.
+Shopping tools all read through the adapter (ctx.commerce())
 
 ## Operations
 
