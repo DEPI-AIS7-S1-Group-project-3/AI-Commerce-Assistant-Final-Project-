@@ -38,9 +38,9 @@ def _translate[T](fn: Callable[[], T]) -> T:
     try:
         return fn()
     except NotFoundError as e:
-        raise NotFound(e.message, code=e.code) from e
+        raise NotFound(e.message, code=e.code, details=e.details) from e
     except AppError as e:
-        raise InvalidRequest(e.message, code=e.code) from e
+        raise InvalidRequest(e.message, code=e.code, details=e.details) from e
     except OperationalError as e:
         raise AdapterUnavailable("database unavailable") from e
 

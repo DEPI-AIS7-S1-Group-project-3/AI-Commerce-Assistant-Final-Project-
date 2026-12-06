@@ -2,7 +2,7 @@
 
 Tools: search_products and categories_brands_list (Person A); product_get, products_compare
 and reviews_summary_get (Person B). The LLM never passes customer_id; call_tool rejects it.
-product_get reads through the CommerceAdapter; the other tools still use the services.
+All tools read through the CommerceAdapter.
 """
 
 from collections.abc import Callable
@@ -18,7 +18,6 @@ from ai_commerce_marketplace.adapters.errors import AdapterError
 from ai_commerce_marketplace.adapters.internal import InternalMarketplaceAdapter
 from ai_commerce_marketplace.adapters.models import AdapterContext
 from ai_commerce_marketplace.core.exceptions import AppError
-from ai_commerce_marketplace.services import catalog, catalog_details, catalog_search
 
 MAX_LIMIT = 20
 
@@ -130,6 +129,27 @@ def _product_ids(values: Any) -> list[int]:
     return [_product_id(v) for v in values]
 
 
+def _legacy_product(d: Any) -> dict[str, Any]:
+    """Adapter product -> the JSON shape the agent, eval and UI already use."""
+    return {
+        "id": d.id,
+        "title_ar": d.title,
+        "brand": d.brand,
+        "category_slug": d.category_slug,
+        "price_egp": d.price,
+        "old_price_egp": d.old_price,
+        "rating_avg": d.rating_avg,
+        "rating_count": d.rating_count,
+        "in_stock": d.in_stock,
+        "description_ar": d.description,
+        "warranty_months": d.warranty_months,
+        "is_returnable": d.is_returnable,
+        "stock_qty": d.stock_qty,
+        "specs": d.specs,
+        "image_urls": d.image_urls,
+    }
+
+
 # ---- tools (Person A) ----
 def search_products(
     ctx: ToolContext,
@@ -166,19 +186,36 @@ def search_products(
             raise ToolInputError("invalid_in_stock_only", "in_stock_only must be true or false")
         if specs is not None and not isinstance(specs, dict):
             raise ToolInputError("invalid_specs", "specs must be an object")
-        cards = catalog_search.search_products(
-            ctx.session,
-            query=_opt_text(query, "query"),
-            category=_opt_text(category, "category"),
-            brand=_opt_text(brand, "brand"),
-            min_price=_opt_price(min_price, "min_price"),
-            max_price=_opt_price(max_price, "max_price"),
-            in_stock_only=in_stock_only,
-            sort=sort,
-            specs=specs,
-            sort_spec=_opt_text(sort_spec, "sort_spec"),
-            limit=_limit(limit),
-        )
+        try:
+            found = ctx.commerce().search_products(
+                AdapterContext(customer_id=ctx.customer_id),
+                query=_opt_text(query, "query"),
+                category=_opt_text(category, "category"),
+                brand=_opt_text(brand, "brand"),
+                min_price=_opt_price(min_price, "min_price"),
+                max_price=_opt_price(max_price, "max_price"),
+                in_stock_only=in_stock_only,
+                sort=sort,
+                sort_spec=_opt_text(sort_spec, "sort_spec"),
+                specs=specs,
+                limit=_limit(limit),
+            )
+        except AdapterError as e:
+            raise AppError(e.message, code=e.code, details=e.details) from e
+        cards = [
+            {
+                "id": p.id,
+                "title_ar": p.title,
+                "brand": p.brand,
+                "category_slug": p.category_slug,
+                "price_egp": p.price,
+                "old_price_egp": p.old_price,
+                "rating_avg": p.rating_avg,
+                "rating_count": p.rating_count,
+                "in_stock": p.in_stock,
+            }
+            for p in found
+        ]
         return {"products": cards, "count": len(cards), "empty": not cards}
 
     return _safe(run)
@@ -188,19 +225,15 @@ def categories_brands_list(ctx: ToolContext) -> dict[str, Any]:
     """All categories (with spec_kind) and brands, each with its slug."""
 
     def run() -> dict[str, Any]:
-        categories = [
-            {
-                "slug": c.slug,
-                "name_ar": c.name_ar,
-                "name_en": c.name_en,
-                "spec_kind": c.spec_kind,
-            }
-            for c in catalog.list_categories(ctx.session)
-        ]
-        brands = [
-            {"slug": b.slug, "name": b.name, "name_ar": b.name_ar}
-            for b in catalog.list_brands(ctx.session)
-        ]
+        try:
+            adapter = ctx.commerce()
+            actx = AdapterContext(customer_id=ctx.customer_id)
+            cats = adapter.list_categories(actx)
+            brs = adapter.list_brands(actx)
+        except AdapterError as e:
+            raise AppError(e.message, code=e.code, details=e.details) from e
+        categories = [c.model_dump() for c in cats]
+        brands = [b.model_dump() for b in brs]
         return {"categories": categories, "brands": brands, "empty": not categories}
 
     return _safe(run)
@@ -220,27 +253,8 @@ def product_get(ctx: ToolContext, product_id: int) -> dict[str, Any]:
                 AdapterContext(customer_id=ctx.customer_id), _product_id(product_id)
             )
         except AdapterError as e:
-            raise AppError(e.message, code=e.code) from e
-        # Same JSON shape as before the adapter (title_ar, price_egp, ...).
-        return {
-            "product": {
-                "id": d.id,
-                "title_ar": d.title,
-                "brand": d.brand,
-                "category_slug": d.category_slug,
-                "price_egp": d.price,
-                "old_price_egp": d.old_price,
-                "rating_avg": d.rating_avg,
-                "rating_count": d.rating_count,
-                "in_stock": d.in_stock,
-                "description_ar": d.description,
-                "warranty_months": d.warranty_months,
-                "is_returnable": d.is_returnable,
-                "stock_qty": d.stock_qty,
-                "specs": d.specs,
-                "image_urls": d.image_urls,
-            }
-        }
+            raise AppError(e.message, code=e.code, details=e.details) from e
+        return {"product": _legacy_product(d)}
 
     return _safe(run)
 
@@ -253,7 +267,17 @@ def products_compare(ctx: ToolContext, product_ids: list[int]) -> dict[str, Any]
     """
 
     def run() -> dict[str, Any]:
-        return catalog_details.compare_products(ctx.session, _product_ids(product_ids))
+        try:
+            c = ctx.commerce().compare_products(
+                AdapterContext(customer_id=ctx.customer_id), _product_ids(product_ids)
+            )
+        except AdapterError as e:
+            raise AppError(e.message, code=e.code, details=e.details) from e
+        return {
+            "products": [_legacy_product(p) for p in c.products],
+            "spec_keys": c.spec_keys,
+            "missing_ids": c.missing_ids,
+        }
 
     return _safe(run)
 
@@ -266,7 +290,13 @@ def reviews_summary_get(ctx: ToolContext, product_id: int) -> dict[str, Any]:
     """
 
     def run() -> dict[str, Any]:
-        return catalog_details.reviews_summary(ctx.session, _product_id(product_id))
+        try:
+            r = ctx.commerce().get_reviews_summary(
+                AdapterContext(customer_id=ctx.customer_id), _product_id(product_id)
+            )
+        except AdapterError as e:
+            raise AppError(e.message, code=e.code, details=e.details) from e
+        return r.model_dump(mode="json")
 
     return _safe(run)
 
