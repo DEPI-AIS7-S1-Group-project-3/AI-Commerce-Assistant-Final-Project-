@@ -29,7 +29,7 @@ image (`.dockerignore` excludes it), so the secrets stay on the host.
 | `JWT_SECRET` | yes | Signs login tokens. With `ENV=production` the app refuses to start while it is still the development value. Use a long random string. |
 | `CORS_ORIGINS` | yes | The frontend's URL(s), comma-separated, e.g. `https://shop.example.com`. The default allows only localhost. |
 | `LLM_PROVIDERS` | yes | Order to try model providers, e.g. `gemini,groq`. |
-| `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` | at least one provider | Keys for the providers listed in `LLM_PROVIDERS`. |
+| `GEMINI_API_KEY`, `OPENAI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` | at least one provider | Keys for the providers listed in `LLM_PROVIDERS`. A provider without a key is skipped. OpenAI is paid but cheap (see `src/ai_commerce_marketplace/llm/README.md`). |
 | `GEMINI_API_KEY` + `QDRANT_URL` | for search over documents | Both are needed to index policy documents. See "Knowledge index" below. |
 | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST` | no | Traces. Tracing is off unless both keys are set. |
 | `LANGFUSE_CAPTURE_CONTENT` | no | Leave `false`. `true` also sends customer prompts and replies to Langfuse. |

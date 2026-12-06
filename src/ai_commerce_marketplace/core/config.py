@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     rag_rerank_candidates: int = Field(default=8, ge=2, le=20)  # passages the model reorders
 
     # LLM layer. LLM_PROVIDERS is ordered: first = primary, the rest = fallbacks.
-    llm_providers: str = "gemini,groq,openrouter"
+    llm_providers: str = "gemini,openai,groq,openrouter"  # a provider without a key is skipped
     llm_timeout_s: float = 30.0
     llm_gemini_thinking: str = "auto"  # auto | none | minimal | low | medium | high
     # Who splits a message into tasks: "rules" (keywords only, no model call), "hybrid" (rules,

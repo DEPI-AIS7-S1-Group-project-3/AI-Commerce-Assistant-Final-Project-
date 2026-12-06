@@ -49,13 +49,15 @@ class OpenAICompatClient(HTTPProvider):
         base_url: str,
         timeout: float = DEFAULT_TIMEOUT_S,
         http: httpx.Client | None = None,
-        max_tokens_field: str = "max_tokens",  # OpenAI reasoning models want max_completion_tokens
+        max_tokens_field: str = "max_tokens",  # OpenAI itself wants max_completion_tokens
+        send_temperature: bool = True,  # OpenAI's newer models reject anything but the default
     ):
         super().__init__(
             api_key=api_key, model=model, base_url=base_url, timeout=timeout, http=http
         )
         self.name = name
         self.max_tokens_field = max_tokens_field
+        self.send_temperature = send_temperature
 
     def chat(
         self,
@@ -68,9 +70,10 @@ class OpenAICompatClient(HTTPProvider):
         payload: dict[str, Any] = {
             "model": self.model,
             "messages": [_message(m) for m in messages],
-            "temperature": temperature,
             self.max_tokens_field: max_tokens,
         }
+        if self.send_temperature:
+            payload["temperature"] = temperature
         if tools:
             payload["tools"] = [
                 {
