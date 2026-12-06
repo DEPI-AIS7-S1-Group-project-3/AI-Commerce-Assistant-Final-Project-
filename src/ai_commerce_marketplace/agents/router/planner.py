@@ -113,12 +113,20 @@ def _decide(text: str, role: Role) -> Agent | None:
     return None
 
 
+def _is_join(word: str) -> bool:
+    """A word that joins two requests: "و" alone, "and", or "و" + a word such as "وايه".
+
+    "وهل" ("and whether") is only three letters, so it is named here.
+    """
+    return word in {"و", "and"} or (word.startswith("و") and (len(word) >= 4 or word == "وهل"))
+
+
 def _split_waw(text: str, role: Role) -> list[str]:
     """Cut a clause where a "و" starts a part that has a different agent than the part before."""
     words = text.split()
     for i in range(1, len(words)):
         word = words[i]
-        if not (word in {"و", "and"} or (word.startswith("و") and len(word) >= 4)):
+        if not _is_join(word):
             continue
         left, right = " ".join(words[:i]), " ".join(words[i:])
         a, b = _decide(left, role), _decide(right, role)
@@ -145,10 +153,18 @@ def _clauses(message: str, role: Role) -> list[_Clause]:
     return out
 
 
+# Rule nouns that take a possessive suffix: "ضمانهم" is "their warranty", about things said before.
+_RULE_NOUNS = {normalize_ar(w) for w in ("ضمان", "سياسه", "شروط", "استبدال", "شحن", "توصيل")}
+_POSSESSIVE = ("هم", "ها")
+
+
 def _points_back(text: str) -> bool:
     words = normalize_ar(text).split()
     first = words[0].removeprefix("و") if words else ""
-    return bool(_POINTERS & set(words)) or first in _CONDITION
+    possessive = any(
+        w.endswith(s) and w[: -len(s)] in _RULE_NOUNS for w in words for s in _POSSESSIVE
+    )
+    return bool(_POINTERS & set(words)) or first in _CONDITION or possessive
 
 
 def waits_for_previous(before: str, text: str) -> bool:
@@ -223,7 +239,7 @@ def _pairs(message: str) -> list[tuple[str, str]]:
     for piece in pieces:
         words = piece.split()
         for i in range(1, len(words)):
-            if words[i] in {"و", "and"} or (words[i].startswith("و") and len(words[i]) >= 4):
+            if _is_join(words[i]):
                 pairs.append((" ".join(words[:i]), " ".join(words[i:])))
     return pairs
 

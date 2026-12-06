@@ -7,7 +7,9 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ai_commerce
     ports:
-      - "5432:5432"
+      # 5433 on the host: a PostgreSQL service on Windows may already use 5432. The app
+      # container still reaches this database on db:5432 inside Compose.
+      - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -23,6 +25,12 @@ services:
       - "127.0.0.1:6333:6333" # no API key in development, so only this machine can reach it
     volumes:
       - qdrant_data:/qdrant/storage
+    # The image has no curl, so check that the HTTP port accepts connections.
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   app:
     build: .

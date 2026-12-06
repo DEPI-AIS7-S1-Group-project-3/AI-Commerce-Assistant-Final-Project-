@@ -52,6 +52,13 @@ class Settings(BaseSettings):
     openai_api_key: str | None = None
     anthropic_api_key: str | None = None
 
+    # Langfuse Cloud tracing (see core/tracing.py). Off unless both keys are set.
+    langfuse_enabled: bool = True  # tests set LANGFUSE_ENABLED=false
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: str | None = None
+    langfuse_host: str = "https://cloud.langfuse.com"
+    langfuse_capture_content: bool = False  # true also sends prompts, tool arguments and replies
+
     @model_validator(mode="after")
     def _check_chunk_overlap(self) -> "Settings":
         if self.rag_chunk_overlap >= self.rag_chunk_size // 2:

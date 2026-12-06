@@ -184,6 +184,7 @@ def main() -> int:
     indexer.embedder = CachedQuestions(indexer.embedder)
 
     results: dict[str, list[Answer]] = {}
+    llm_reranker: LLMReranker | None = None
     try:
         with SessionLocal() as session:
             indexer.sync(session)
@@ -193,7 +194,8 @@ def main() -> int:
                     index_search(session, q["question"], mode) for q in questions
                 ]
             if args.rerank:
-                reranker = Paced(LLMReranker(get_llm_client()), args.delay)
+                llm_reranker = LLMReranker(get_llm_client())
+                reranker = Paced(llm_reranker, args.delay)
                 for mode in (retrieval.SearchMode.SEMANTIC, retrieval.SearchMode.HYBRID):
                     results[f"{mode.value}+rerank"] = [
                         index_search(session, q["question"], mode, reranker) for q in questions
@@ -216,6 +218,13 @@ def main() -> int:
             f"{name:<16} {s.hit1:>6.0%} {s.hit3:>6.0%} {s.mrr:>6.2f}  "
             f"{s.empty_when_unanswerable}/{unanswerable}{note}"
         )
+    if llm_reranker is not None:
+        outcomes = ", ".join(f"{k} {v}" for k, v in sorted(llm_reranker.outcomes.items()))
+        print(
+            f"rerank answers: {outcomes or 'none'}  (ok = used; anything else = first order kept)"
+        )
+        if llm_reranker.sample:
+            print(f"  an unusable answer looked like: {llm_reranker.sample!r}")
     print()
     print(threshold_advice(questions, results["semantic"]))
 

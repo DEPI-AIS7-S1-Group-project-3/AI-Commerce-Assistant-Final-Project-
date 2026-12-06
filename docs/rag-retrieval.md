@@ -91,19 +91,43 @@ number. The best `limit` are then returned as before.
 It uses the normal LLM chain (Gemini, Groq, OpenRouter) and needs no other key. The free-tier
 quota is the real cost: each rerank is one more call next to the agent's own 2 to 3.
 
-**Not measured yet.** On the policy questions below, `semantic` already puts the right section
-first for 97% of them, so there is little to gain there. Reranking is expected to help where
-the first search is weak: `hybrid`, and store documents with many similar passages. Measure it
-before turning it on:
+**What it measured** (32 answerable and 6 unanswerable policy questions, written by the team,
+free-tier models, after the retry and token fixes):
+
+| | hit@1 | hit@3 | MRR | really reranked |
+|---|---|---|---|---|
+| `semantic` | 97% | 100% | 0.98 | |
+| `semantic+rerank` | 100% | 100% | 1.00 | 36 of 38 |
+| `hybrid` | 59% | 91% | 0.76 | |
+| `hybrid+rerank` | 100% | 100% | 1.00 | 37 of 38 |
+
+Of the 76 asks, 73 gave a usable order, 1 was empty and 2 were unusable (the model stopped
+after `{"order": [`). The first run, with a 200-token limit and no retry, reranked only 3 of 38
+and showed nothing: the numbers above are from the run where it worked.
+
+- Reranking **works**: it lifts `hybrid` from 59% to 100% at hit@1, so the model's order is good.
+- On `semantic` it gains one question out of 32 (97% to 100%). That is within what a set this
+  small can show by chance, and it costs a model call per search, so `RAG_RERANK` stays off for
+  the policies.
+- `hybrid+rerank` is as good as `semantic+rerank`, and `hybrid` is the mode that also finds exact
+  words (model numbers, codes). It is the combination to try on store documents, which this set
+  does not have: add questions with many similar passages there before turning it on.
+
+An answer that is cut off in the middle of the list (`{"order": [1, 8, 2, 5, 6, `) is not thrown
+away: what was ranked before the cut is kept, the rest follows in the first order.
+
+To measure it again:
 
 ```bash
-uv run python -m scripts.retrieval_eval --rerank --delay 4
+uv run python -m scripts.retrieval_eval --rerank --delay 4 > rerank.txt 2>&1
 ```
 
 It adds `semantic+rerank` and `hybrid+rerank` and prints how many searches were really reranked.
 If that count is below the number of questions, the model failed on some and the score is partly
-the first order: run it again. Add questions from store documents (model numbers, several
-similar sections) before drawing conclusions from the policies alone.
+the first order. The line `rerank answers:` says why: `empty` = the model sent nothing, even
+after one more ask (free models often do; the extra ask costs one more call); `unusable` = text
+that was not an order, with a sample that names the provider; `error:<code>` = a provider failure
+such as `rate_limited`. Fix that first, then run it again.
 
 ## Evaluation
 

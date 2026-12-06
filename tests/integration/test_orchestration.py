@@ -206,20 +206,22 @@ def test_without_greeting(text, kept):
 
 # --- the model planner ---------------------------------------------------------------------
 
-UNKNOWN = "ايه الفرق بين الموبايلين دول وايه ضمانهم"  # wording the keyword rules do not split
+# Two requests with no mark between them: the rules answer it as one support question, and
+# only the model can split it.
+UNKNOWN = "ايه رأيك في الكاميرا دي وفيه ضمان عليها"
 PLAN = (
-    '{"tasks":[{"agent":"shopping","text":"ايه الفرق بين الموبايلين دول","after":[]},'
-    '{"agent":"support","text":"وايه ضمانهم","after":[1]}]}'
+    '{"tasks":[{"agent":"shopping","text":"ايه رأيك في الكاميرا دي","after":[]},'
+    '{"agent":"support","text":"وفيه ضمان عليها","after":[1]}]}'
 )
 
 
 def test_the_model_splits_what_the_rules_cannot(session, customer_order):
     user = customer_order[0]
     llm = AgentLLM(
-        {"planner": [say(PLAN)], "shopping": [say("الفرق في الكاميرا.")], "support": [say("سنة.")]}
+        {"planner": [say(PLAN)], "shopping": [say("رأيي إنها كويسة.")], "support": [say("سنة.")]}
     )
     out = handle_chat(session, llm, user, UNKNOWN, planner_mode="hybrid")
-    assert out.reply == "الفرق في الكاميرا.\n\nسنة."
+    assert out.reply == "رأيي إنها كويسة.\n\nسنة."
     assert out.trace["route"]["by"] == "llm_planner"
     assert out.trace["plan"][1]["after"] == ["t1"]
     assert llm.order[0] == "planner" and llm.order.count("planner") == 1
@@ -240,7 +242,7 @@ def test_rules_mode_never_asks_the_model(session, customer_order):
 
 def test_a_plan_that_fails_its_checks_is_ignored(session, customer_order):
     user = customer_order[0]
-    invented = PLAN.replace("وايه ضمانهم", "وايه ضمان طلب 77777")
+    invented = PLAN.replace("وفيه ضمان عليها", "وفيه ضمان طلب 77777")
     llm = AgentLLM({"planner": [say(invented)], "support": [say("أ")]})
     out = handle_chat(session, llm, user, UNKNOWN, planner_mode="hybrid")
     assert out.reply == "أ" and "plan" not in out.trace  # answered by one agent, as before
@@ -265,7 +267,7 @@ def test_a_rules_decision_is_kept_when_the_model_proposes_one_task(session, cust
     # UNKNOWN is suspect and the rules send it to support; a one-task plan for another agent
     # does not override that, only a real split does.
     user = customer_order[0]
-    one = '{"tasks":[{"agent":"shopping","text":"ايه الفرق بين الموبايلين دول","after":[]}]}'
+    one = '{"tasks":[{"agent":"shopping","text":"ايه رأيك في الكاميرا دي","after":[]}]}'
     llm = AgentLLM({"planner": [say(one)], "support": [say("سنة.")]})
     out = handle_chat(session, llm, user, UNKNOWN, planner_mode="hybrid")
     assert out.agent == "support" and out.trace["route"]["by"] != "llm_planner"
