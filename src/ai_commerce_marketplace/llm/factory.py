@@ -29,6 +29,9 @@ class ProviderSpec:
     kind: str  # "openai" (any OpenAI-compatible API), "gemini" or "anthropic"
     base_url: str
     default_model: str
+    # Request-shape differences between OpenAI-compatible APIs (only used for kind "openai").
+    max_tokens_field: str = "max_tokens"
+    send_temperature: bool = True
 
 
 # Default model names change often: override them with LLM_MODELS instead of editing code.
@@ -39,7 +42,16 @@ PROVIDERS: dict[str, ProviderSpec] = {
     "openrouter": ProviderSpec(
         "openai", "https://openrouter.ai/api/v1", "nvidia/nemotron-3-ultra-550b-a55b:free"
     ),
-    "openai": ProviderSpec("openai", "https://api.openai.com/v1", "gpt-5-mini"),
+    # OpenAI retires its models quickly (gpt-5-mini and gpt-5-nano on 2026-12-11, gpt-4o-mini and
+    # gpt-4.1-mini on 2027-01-14), so the default is the cheapest current one. Check it with
+    # scripts/llm_probe and pin another with LLM_MODELS or ``openai=<model>``.
+    "openai": ProviderSpec(
+        "openai",
+        "https://api.openai.com/v1",
+        "gpt-6-luna",
+        max_tokens_field="max_completion_tokens",
+        send_temperature=False,
+    ),
     "anthropic": ProviderSpec("anthropic", "", "claude-sonnet-5-5"),
 }
 ALIASES = {"grok": "xai", "google": "gemini", "claude": "anthropic", "gpt": "openai"}
@@ -116,6 +128,8 @@ def build_llm_client(
                     base_url=spec.base_url,
                     timeout=timeout,
                     http=http,
+                    max_tokens_field=spec.max_tokens_field,
+                    send_temperature=spec.send_temperature,
                 )
             )
     return FallbackClient(clients)
