@@ -88,27 +88,37 @@ number. The best `limit` are then returned as before.
 | Passage text | comes from sellers' documents, so it is sent as data inside tags with an instruction to ignore anything written in it. The worst a hostile passage can do is move up inside a list it was already in |
 | Parallel tasks | the call is made inside the tool call, which holds the tool lock, so another agent's tool call waits for it |
 
-It uses the normal LLM chain (Gemini, Groq, OpenRouter) and needs no other key. The free-tier
-quota is the real cost: each rerank is one more call next to the agent's own 2 to 3.
+It uses the normal LLM chain (`LLM_PROVIDERS`: Gemini, OpenAI, Groq, OpenRouter) and needs no
+other key. Each rerank is one more call next to the agent's own 2 to 3.
 
-**What it measured** (32 answerable and 6 unanswerable policy questions, written by the team,
-free-tier models, after the retry and token fixes):
+**What it measured** (32 answerable and 6 unanswerable policy questions, written by the team).
+Run on 2026-12-07 with OpenAI `gpt-6-luna` as the reranker (`LLM_PROVIDERS=openai`) and
+`gemini-embedding-2` for the search:
 
 | | hit@1 | hit@3 | MRR | really reranked |
 |---|---|---|---|---|
 | `semantic` | 97% | 100% | 0.98 | |
-| `semantic+rerank` | 100% | 100% | 1.00 | 36 of 38 |
+| `semantic+rerank` | 100% | 100% | 1.00 | 38 of 38 |
 | `hybrid` | 59% | 91% | 0.76 | |
-| `hybrid+rerank` | 100% | 100% | 1.00 | 37 of 38 |
+| `hybrid+rerank` | 100% | 100% | 1.00 | 38 of 38 |
 
-Of the 76 asks, 73 gave a usable order, 1 was empty and 2 were unusable (the model stopped
-after `{"order": [`). The first run, with a 200-token limit and no retry, reranked only 3 of 38
-and showed nothing: the numbers above are from the run where it worked.
+All 76 asks gave a usable order, so the scores are the reranker's own, not partly the first
+order. The earlier run on free-tier models gave the same scores with 73 of 76 usable (1 empty,
+2 stopped after `{"order": [`); the first of those runs, with a 200-token limit and no retry,
+reranked only 3 of 38.
+
+**What it costs in time** (the first 10 questions, `semantic`, `limit=5`, same setup):
+
+| | average | slowest |
+|---|---|---|
+| search only | 0.38 s | 0.64 s |
+| search + rerank | 1.91 s | 2.48 s |
+| added by the rerank | 1.5 s | 2.1 s |
 
 - Reranking **works**: it lifts `hybrid` from 59% to 100% at hit@1, so the model's order is good.
-- On `semantic` it gains one question out of 32 (97% to 100%). That is within what a set this
-  small can show by chance, and it costs a model call per search, so `RAG_RERANK` stays off for
-  the policies.
+- On `semantic` it gains one question out of 32 (97% to 100%: q23, "who do I call for repairs?",
+  where the repairs section came third). That is within what a set this small can show by chance,
+  and it costs a model call and about 1.5 s per search, so `RAG_RERANK` stays off for the policies.
 - `hybrid+rerank` is as good as `semantic+rerank`, and `hybrid` is the mode that also finds exact
   words (model numbers, codes). It is the combination to try on store documents, which this set
   does not have: add questions with many similar passages there before turning it on.
@@ -119,7 +129,8 @@ away: what was ranked before the cut is kept, the rest follows in the first orde
 To measure it again:
 
 ```bash
-uv run python -m scripts.retrieval_eval --rerank --delay 4 > rerank.txt 2>&1
+uv run python -m scripts.retrieval_eval --rerank > rerank.txt 2>&1           # paid key
+uv run python -m scripts.retrieval_eval --rerank --delay 4 > rerank.txt 2>&1  # free tier: wait between calls
 ```
 
 It adds `semantic+rerank` and `hybrid+rerank` and prints how many searches were really reranked.
