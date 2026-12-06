@@ -24,6 +24,7 @@ Copy `.env.example` to `.env` in the project root and fill it:
 | `CORS_ORIGINS` | keep both `localhost:5173` and `127.0.0.1:5173` |
 | `LLM_PROVIDERS` | first = primary, the rest = fallbacks. Recommended: `gemini,groq,openrouter=nvidia/nemotron-3.5-super-vl:free,openrouter=nvidia/nemotron-3-ultra-550b-a55b:free` |
 | `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` | put **all three**: the free Gemini tier runs out of daily quota, Groq allows only 8000 tokens a minute, OpenRouter's free models catch the rest |
+| `OPENAI_API_KEY` | optional but the safest fallback for the demo: `LLM_PROVIDERS=gemini,openai,groq`. Run `uv run python -m scripts.llm_probe` once the day before |
 | `ASSISTANT_DEBUG_TRACE` | `false` for the demo |
 
 Copy `frontend/.env.example` to `frontend/.env` and set:
