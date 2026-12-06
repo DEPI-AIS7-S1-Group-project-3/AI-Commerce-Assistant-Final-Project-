@@ -508,6 +508,32 @@ def test_factory_supports_every_provider_kind():
     ]
 
 
+def test_openai_requests_use_the_openai_parameter_names():
+    """OpenAI rejects max_tokens and a custom temperature on its newer models; Groq does not."""
+    seen = {}
+
+    def handler(request):
+        seen[request.url.host] = json.loads(request.content)
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
+
+    chain = build_llm_client(["openai", "groq"], {"openai": "k", "groq": "k"}, http=http(handler))
+    for client in chain.clients:
+        client.chat(HISTORY, [TOOL], temperature=0.0, max_tokens=50)
+    openai_body, groq_body = seen["api.openai.com"], seen["api.groq.com"]
+    assert openai_body["max_completion_tokens"] == 50
+    assert "max_tokens" not in openai_body and "temperature" not in openai_body
+    assert groq_body["max_tokens"] == 50 and groq_body["temperature"] == 0.0
+    assert "max_completion_tokens" not in groq_body
+
+
+def test_openai_default_model_is_not_a_retired_one():
+    chain = build_llm_client(["openai"], {"openai": "k"})
+    assert chain.clients[0].model == "gpt-6-luna"
+    pinned = build_llm_client(["openai=gpt-6.1-terra"], {"openai": "k"})
+    assert pinned.clients[0].model == "gpt-6.1-terra"
+    assert pinned.clients[0].name == "openai:gpt-6.1-terra"
+
+
 def test_provider_list_parsing_aliases_and_dedupe():
     assert parse_provider_list("Gemini, grok ,openrouter,gemini") == ["gemini", "xai", "openrouter"]
     with pytest.raises(ValueError, match="Unknown LLM provider"):
