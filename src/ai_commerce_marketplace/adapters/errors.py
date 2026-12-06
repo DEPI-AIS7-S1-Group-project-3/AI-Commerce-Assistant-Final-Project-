@@ -2,13 +2,14 @@
 
 
 class AdapterError(Exception):
-    """Base class. `code` is stable and safe to show to the agent."""
-
     code = "adapter_error"
 
-    def __init__(self, message: str = "", *, code: str | None = None) -> None:
+    def __init__(
+        self, message: str = "", *, code: str | None = None, details: object = None
+    ) -> None:
         super().__init__(message or self.code)
         self.message = message or self.code
+        self.details = details
         if code:
             self.code = code
 
