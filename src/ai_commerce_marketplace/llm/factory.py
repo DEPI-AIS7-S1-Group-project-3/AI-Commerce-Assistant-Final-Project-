@@ -32,6 +32,7 @@ class ProviderSpec:
     # Request-shape differences between OpenAI-compatible APIs (only used for kind "openai").
     max_tokens_field: str = "max_tokens"
     send_temperature: bool = True
+    reasoning_effort: str | None = None  # OpenAI rejects function tools unless this is "none"
 
 
 # Default model names change often: override them with LLM_MODELS instead of editing code.
@@ -51,6 +52,7 @@ PROVIDERS: dict[str, ProviderSpec] = {
         "gpt-6-luna",
         max_tokens_field="max_completion_tokens",
         send_temperature=False,
+        reasoning_effort="none",
     ),
     "anthropic": ProviderSpec("anthropic", "", "claude-sonnet-5-5"),
 }
@@ -130,6 +132,7 @@ def build_llm_client(
                     http=http,
                     max_tokens_field=spec.max_tokens_field,
                     send_temperature=spec.send_temperature,
+                    reasoning_effort=spec.reasoning_effort,
                 )
             )
     return FallbackClient(clients)

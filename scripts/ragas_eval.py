@@ -75,6 +75,12 @@ def contexts_from(tool_results: Sequence[tuple[Any, Mapping[str, Any]]]) -> list
         for key in ("sections", "store_documents"):
             for item in result.get(key) or []:
                 text = str(item.get("text") or "").strip()
+                # The agent sees the citation and section title with the text; so must the judge.
+                head = " · ".join(
+                    str(item.get(k)) for k in ("citation", "section_title") if item.get(k)
+                )
+                if text and head:
+                    text = f"{head}\n{text}"
                 if text:
                     seen.setdefault(text, None)
     return list(seen)
