@@ -96,8 +96,24 @@ class _Clause:
     agent: Agent | None = None
 
 
+# A clause made only of these asks about the thing before it: "الشحن بياخد كام يوم وبكام" is one
+# question about shipping, and "وبكام" is not a second request to shop.
+_PRICE_ONLY = {
+    normalize_ar(w) for w in ("بكام", "سعر", "سعره", "سعرها", "تقييم", "تقييمات", "جنيه")
+}
+
+
+def _price_only(text: str) -> bool:
+    words = [w for w in normalize_ar(text).split() if w not in _FILLER]
+    return bool(words) and all(
+        w in _PRICE_ONLY or w.removeprefix("و") in _PRICE_ONLY for w in words
+    )
+
+
 def _decide(text: str, role: Role) -> Agent | None:
     """The agent the rules pick for a clause, also trying it without a leading "و"."""
+    if _price_only(text):
+        return None  # no request of its own: it belongs to the clause before it
     words = text.split()
     candidates = [text]
     if words and words[0].startswith("و") and (words[0] == "و" or len(words[0]) >= 4):

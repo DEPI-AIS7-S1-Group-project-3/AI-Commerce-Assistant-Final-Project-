@@ -98,3 +98,20 @@ def test_the_trace_form_of_a_plan():
         "text": "والضمان بتاعه كام",
         "after": ["t1"],
     }
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "الشحن بياخد كام يوم وبكام؟",  # demo question 05: "and how much" asks about shipping
+        "الضمان كام سنة وسعره كام",
+        "عايز موبايل وبكام",
+    ],
+)
+def test_a_price_word_alone_is_not_a_second_request(message):
+    assert plan(message, "visitor") is None
+
+
+def test_a_price_word_with_a_topic_of_its_own_is_still_a_second_request():
+    result = plan("عايز موبايل وسعر الشحن", "visitor")
+    assert [t.agent for t in result.tasks] == ["shopping", "support"]
