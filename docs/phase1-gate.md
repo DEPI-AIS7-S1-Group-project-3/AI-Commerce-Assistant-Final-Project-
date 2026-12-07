@@ -8,11 +8,11 @@ Status as of 2026-12-07:
 
 | # | Condition | Code and tests | Live run | Owner |
 |---|---|---|---|---|
-| 1 | Policy questions answered from the store's documents, with sources | Done. `agents/support/citations.py`; 14 answer cases (`support_answers`) and `test_support_answer_eval.py` | Pending. Needs the index (`QDRANT_URL` and `GEMINI_API_KEY`); without it the answers come from keyword search | Mohamed |
-| 2 | Customer's orders returned only to that customer | Done. `test_auth.py`, `test_order_actions*.py`, `test_order_state.py` | Pending | Omar, Mohamed |
-| 3 | Product search and recommendations | Done. `test_shopping_search.py`, `test_shopping_details.py`, 18 shopping cases | Pending | Mohamed |
-| 4 | One message with several requests is planned and answered as one reply | Done. 46 planner cases (46/46 by rules, see the evaluation report); `test_orchestration.py` covers parallel and ordered tasks | Pending | Mohamed |
-| 5 | Sensitive actions (such as cancelling an order) wait for the customer's yes | Done. `agents/router/confirm.py`; `test_the_cancel_part_still_waits_for_a_yes` | Pending | Mohamed |
+| 1 | Policy questions answered from the store's documents, with sources | Done. `agents/support/citations.py`; 14 answer cases (`support_answers`) and `test_support_answer_eval.py` | Partly passed (2026-12-07). Demo 05 and 06 answer from the platform policies with the section cited, the vector index on. Documents uploaded by a seller are not in the demo | Mohamed |
+| 2 | Customer's orders returned only to that customer | Done. `test_auth.py`, `test_order_actions*.py`, `test_order_state.py` | Partly passed (2026-12-07). Demo 12 shows a customer's own order, 07 and 11 refuse a visitor and a seller. No question asks for another customer's order | Omar, Mohamed |
+| 3 | Product search and recommendations | Done. `test_shopping_search.py`, `test_shopping_details.py`, 18 shopping cases | Passed (2026-12-07). Demo 01 to 04: budget and brand, a follow-up, a use case, a comparison | Mohamed |
+| 4 | One message with several requests is planned and answered as one reply | Done. 46 planner cases (46/46 by rules, see the evaluation report); `test_orchestration.py` covers parallel and ordered tasks | **Not covered.** None of the demo questions holds two requests. Add one (for example a product and the shipping fee in one message) and run again | Mohamed |
+| 5 | Sensitive actions (such as cancelling an order) wait for the customer's yes | Done. `agents/router/confirm.py`; `test_the_cancel_part_still_waits_for_a_yes` | Passed (2026-12-07). Demo 14, 15, 17, 18: the cancel and the return ran only after the yes. Order 10006 (delivered) was left alone, and 10030 (outside the window) was refused | Mohamed |
 | 6 | Each store's data is isolated from every other store | **Not started.** The only trace is the `tenant_id` field reserved in `adapters/models.py`. No tenant context, no filtering, no tests | Blocked until done | Karim |
 
 ## Evidence measured so far
@@ -21,7 +21,7 @@ These are checks that run without the live demo. None replaces the live run belo
 
 | What | Result | Where |
 |---|---|---|
-| Automated tests, `ruff`, `mypy src` | 1508 passed, no lint or type errors (main, 2026-12-07) | CI |
+| Automated tests, `ruff`, `mypy src` | 1512 passed, no lint or type errors (main, 2026-12-07) | CI |
 | Planner, 46 labelled cases | 46/46 by rules | `docs/evaluation-report.md`, `scripts/planner_eval.py` |
 | Policy retrieval, 32 answerable questions | `semantic` hit@1 97%, hit@3 100%; `hybrid` 59% and 91% | `docs/rag-retrieval.md`, `scripts/retrieval_eval.py` |
 | Reranking, same questions, OpenAI `gpt-6-luna` | 100% hit@1 for both modes, 38 of 38 searches reranked, about 1.5 s added per search; off by default | `docs/rag-retrieval.md` |
@@ -33,6 +33,28 @@ thought of pass, not how the system behaves on questions we did not think of.
 
 Condition 6 blocks the gate. Until it is built, two stores on the same database can see each
 other's products, orders and documents.
+
+## Live run of 2026-12-07
+
+`demo_run` on the seeded database with the vector index on (26 passages), `LLM_PROVIDERS=gemini,openai,groq`:
+**21 of 21 checks passed.** Gemini hit its daily quota during the run and OpenAI answered most turns,
+so the fallback chain works as a way to keep the demo going.
+
+The first run passed 19 of 21. Both failures were real defects, fixed in pull request 116:
+
+| Demo | What went wrong | Fix |
+|---|---|---|
+| 05 "الشحن بياخد كام يوم وبكام؟" | The planner cut the message at "وبكام" and sent it to the Shopping Agent as a second request | A clause made only of price words now joins the clause before it |
+| 03 "لابتوب للشغل والمونتاج ميزانيتي 40 ألف" | The model put "مونتاج" in the search text, no product title contains it, and the search found nothing although five laptops cost less | The Shopping Agent's prompt says to turn a purpose into a spec and to search without the text before widening the budget |
+
+Reading the answers of the passing run found two things the checks do not judge:
+
+- Demo 02 says the camera is "very good for this price and gives clear photos". The tool only
+  returned 50 MP, so the quality claim is the model's. A small wording problem, not a wrong number.
+- The seller's figures (demo 08 and 09) differ between runs because the seed generates dates
+  relative to the day it runs. Compare a run with the transcript made on the same day.
+
+The transcript of the run is `demo-transcript.md`.
 
 ## Running the live check
 
@@ -46,7 +68,7 @@ uv run python -m scripts.index_knowledge
 uv run python -m scripts.demo_run --out demo-transcript.md
 ```
 
-`demo_run` covers the 16 demo questions, which include conditions 1 to 5. Read the transcript
+`demo_run` covers the 16 demo questions. They cover conditions 3 and 5 fully and conditions 1 and 2 in part; none of them covers condition 4. Read the transcript
 against the table above, then record the result here. Condition 6 needs its own check once it
 exists.
 
