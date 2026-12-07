@@ -3,7 +3,8 @@
 ``LLM_PROVIDERS`` is an ordered list: the first is the primary, the rest are fallbacks.
 An entry is ``name`` (uses the default or ``LLM_MODELS`` model) or ``name=model``, so one
 provider can appear several times with different models, e.g.
-``gemini,groq,openrouter=nvidia/nemotron-3-ultra-550b-a55b:free,openrouter=baidu/ernie-5.5-flash-preview:free``.
+``gemini,openai,groq,openrouter=nvidia/nemotron-3-ultra-550b-a55b:free``. Free OpenRouter slugs
+are withdrawn without notice (a 404 ``model_not_found``): check them with ``scripts/llm_probe``.
 A provider without an API key is skipped, so the app still starts with no key at all
 (a call then raises ``NotConfiguredError``).
 """
