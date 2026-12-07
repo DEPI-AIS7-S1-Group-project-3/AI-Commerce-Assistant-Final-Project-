@@ -28,6 +28,9 @@ from ai_commerce_marketplace.services.policies import split_sections
 
 MIN_SCORE = 0.8  # below this the best section is not a real match
 TITLE_BONUS = 0.5
+# A little more when the word is in the policy's own title: "الشحن" then prefers the shipping
+# policy over a cancellation section titled "الإلغاء قبل الشحن".
+POLICY_BONUS = 0.3
 
 # Question words that carry no topic (already normalized: no hamza, no taa marbuta).
 _STOPWORDS = frozenset(
@@ -51,7 +54,26 @@ _QUERY_SYNONYMS = {
     "بتاخد": ("مدة",),
     "توصل": ("مدة",),
     "يوصل": ("مدة",),
+    # The policies are in Arabic: an English question names its topic with these words.
+    "return": ("إرجاع",),
+    "returns": ("إرجاع",),
+    "refund": ("استرداد", "إرجاع"),
+    "exchange": ("استبدال",),
+    "shipping": ("شحن", "توصيل"),
+    "delivery": ("توصيل", "شحن"),
+    "warranty": ("ضمان",),
+    "guarantee": ("ضمان",),
+    "cancel": ("إلغاء",),
+    "cancellation": ("إلغاء",),
 }
+
+# Words that name "a policy" without saying which one. Every policy title has one, and sections
+# that refer to another policy mention it, so in a question it pulls up the wrong sections:
+# "سياسة الإرجاع" used to rank warranty, cancellation and shipping above returns.
+# Questions only; the policy text keeps them.
+_GENERIC_QUERY_WORDS = frozenset(
+    normalize_ar(w) for w in ("سياسة", "سياسات", "policy", "policies", "your", "do", "you")
+)
 
 _WORD = re.compile(r"\w+")
 _NO_VOWELS = str.maketrans("", "", "اوي")
@@ -89,8 +111,9 @@ def tokens(text: str) -> list[str]:
 
 
 def _query_words(query: str) -> list[str]:
-    words = tokens(query)
-    extra = [normalize_ar(syn) for w in words for syn in _QUERY_SYNONYMS.get(w, ())]
+    words = [w for w in tokens(query) if w not in _GENERIC_QUERY_WORDS]
+    # Synonyms go through the same steps as the policy text, so "إلغاء" matches as it is indexed.
+    extra = [t for w in words for syn in _QUERY_SYNONYMS.get(w, ()) for t in tokens(syn)]
     return list(dict.fromkeys([*words, *extra]))
 
 
@@ -149,6 +172,7 @@ def rank_sections(query: str, docs: list[SectionDoc]) -> list[PolicyHit]:
 
     body_words = [set(tokens(f"{d.title} {d.body}")) for d in docs]
     head_words = [set(tokens(f"{d.policy_title} {d.title}")) for d in docs]
+    policy_words = [set(tokens(d.policy_title)) for d in docs]
 
     # Rarer words weigh more: idf over the sections.
     idf = {}
@@ -157,7 +181,7 @@ def rank_sections(query: str, docs: list[SectionDoc]) -> list[PolicyHit]:
         idf[w] = math.log(1 + len(docs) / (1 + df)) + 0.5
 
     hits = []
-    for doc, words, head in zip(docs, body_words, head_words, strict=True):
+    for doc, words, head, policy in zip(docs, body_words, head_words, policy_words, strict=True):
         score = 0.0
         for w in q_words:
             s = _best(w, words)
@@ -165,6 +189,8 @@ def rank_sections(query: str, docs: list[SectionDoc]) -> list[PolicyHit]:
                 score += s * idf[w]
                 if _best(w, head) >= MATCH:
                     score += TITLE_BONUS
+                if _best(w, policy) >= MATCH:
+                    score += POLICY_BONUS
         hits.append(PolicyHit(doc, round(score, 3)))
 
     hits = [h for h in hits if h.score >= MIN_SCORE]

@@ -103,3 +103,45 @@ def test_order_is_best_first_and_stable():
 @pytest.mark.parametrize("query", ["Return policy?", "how long is the warranty"])
 def test_latin_questions_do_not_crash(query):
     assert isinstance(rank_sections(query, DOCS), list)
+
+
+# Sections of other policies that name a policy, as the real ones do when they refer elsewhere.
+CROSS_REFERENCES = [
+    *DOCS,
+    doc("warranty", 5, "الضمان والإرجاع", "راجع سياسة الإرجاع لطلبات الإرجاع.", "سياسة الضمان"),
+    doc("cancellation", 3, "بعد الشحن", "بعد الشحن تطبق سياسة الإرجاع.", "سياسة إلغاء الطلب"),
+]
+
+
+def test_the_word_policy_does_not_outrank_the_topic():
+    hits = rank_sections("سياسة الإرجاع", CROSS_REFERENCES)
+    assert hits[0].doc.slug == "returns"
+
+
+@pytest.mark.parametrize(
+    ("query", "slug"),
+    [
+        ("what is your return policy?", "returns"),
+        ("Can I get a refund?", "returns"),
+        ("how much is shipping", "shipping"),
+        ("how long is the warranty", "warranty"),
+    ],
+)
+def test_english_questions_find_the_arabic_policy(query, slug):
+    hits = rank_sections(query, DOCS)
+    assert hits and hits[0].doc.slug == slug
+
+
+def test_a_question_that_only_says_policy_has_no_hits():
+    assert rank_sections("policy", DOCS) == []
+    assert rank_sections("سياسة", DOCS) == []
+
+
+def test_the_named_policy_wins_over_a_section_that_mentions_its_topic():
+    docs = [
+        *DOCS,
+        doc(
+            "cancellation", 1, "الإلغاء قبل الشحن", "تقدر تلغي طلبك قبل الشحن.", "سياسة إلغاء الطلب"
+        ),
+    ]
+    assert rank_sections("سياسة الشحن", docs)[0].doc.slug == "shipping"
