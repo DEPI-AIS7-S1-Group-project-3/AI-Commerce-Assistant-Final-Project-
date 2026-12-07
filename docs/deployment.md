@@ -129,8 +129,19 @@ checks the migrations.
 The Qdrant index is not in the database backup. Rebuild it from the source documents with
 `index_knowledge` (see the first deployment steps) rather than copying the volume.
 
-The restore has not been tested on a clean server yet. Run the steps above on a fresh Compose
-project before you rely on the backup.
+**Restore test (2026-12-07).** A `pg_dump` of the demo database (250 KB) was restored into a
+new, empty `postgres:16` container with no volume, standing in for a clean server:
+
+- the restore ran with `ON_ERROR_STOP=1` and no errors;
+- all 20 tables came back with the same row counts, and the same migration version;
+- the rows of `users`, `products`, `orders`, `order_items`, `order_status_history`,
+  `reviews`, `policies`, `returns` and `chat_messages` have the same checksum as the live ones;
+- the app image started against the restored database: `alembic upgrade head` had nothing to
+  do, and `/health`, `/products`, `/policies` and `/categories` returned 200 with the same
+  results as the live app.
+
+It was a local container, not a separate machine. Repeat it on the real server once there
+is one, and after any release that changes the schema.
 
 ## Logs and errors
 
@@ -181,7 +192,8 @@ the chat route with a live model key.
   No proxy is set up in this repository.
 - Qdrant has no API key. It is reachable only from the server itself, because it is published
   on `127.0.0.1`.
-- Cloud hosting is not set up yet. The backup restore test has not run on a clean server.
+- Cloud hosting is not set up yet. The backup restore was tested in a clean local container, not
+  yet on a separate server.
 
 ## Troubleshooting
 
