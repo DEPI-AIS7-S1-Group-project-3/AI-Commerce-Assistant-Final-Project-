@@ -4,7 +4,7 @@ The team agreed that Phase 1 is complete only after an end-to-end run on a demo 
 passes all six conditions below. This page tracks each one: what the code and tests cover,
 what the live run still has to check, and who owns the work.
 
-Status as of the last update:
+Status as of 2026-12-07:
 
 | # | Condition | Code and tests | Live run | Owner |
 |---|---|---|---|---|
@@ -14,6 +14,22 @@ Status as of the last update:
 | 4 | One message with several requests is planned and answered as one reply | Done. 46 planner cases (46/46 by rules, see the evaluation report); `test_orchestration.py` covers parallel and ordered tasks | Pending | Mohamed |
 | 5 | Sensitive actions (such as cancelling an order) wait for the customer's yes | Done. `agents/router/confirm.py`; `test_the_cancel_part_still_waits_for_a_yes` | Pending | Mohamed |
 | 6 | Each store's data is isolated from every other store | **Not started.** The only trace is the `tenant_id` field reserved in `adapters/models.py`. No tenant context, no filtering, no tests | Blocked until done | Karim |
+
+## Evidence measured so far
+
+These are checks that run without the live demo. None replaces the live run below.
+
+| What | Result | Where |
+|---|---|---|
+| Automated tests, `ruff`, `mypy src` | 1508 passed, no lint or type errors (main, 2026-12-07) | CI |
+| Planner, 46 labelled cases | 46/46 by rules | `docs/evaluation-report.md`, `scripts/planner_eval.py` |
+| Policy retrieval, 32 answerable questions | `semantic` hit@1 97%, hit@3 100%; `hybrid` 59% and 91% | `docs/rag-retrieval.md`, `scripts/retrieval_eval.py` |
+| Reranking, same questions, OpenAI `gpt-6-luna` | 100% hit@1 for both modes, 38 of 38 searches reranked, about 1.5 s added per search; off by default | `docs/rag-retrieval.md` |
+| Tool calling through every provider in the chain | `llm_probe` on 2026-12-07: Gemini, OpenAI and Groq answered with a tool call | `scripts/llm_probe.py` |
+| RAGAS (faithfulness, relevancy, context precision and recall) | Not recorded yet: paste the table into `docs/ragas-baseline.md` | `scripts/ragas_eval.py` |
+
+The planner and retrieval sets were written by the team, so the numbers show that the cases we
+thought of pass, not how the system behaves on questions we did not think of.
 
 Condition 6 blocks the gate. Until it is built, two stores on the same database can see each
 other's products, orders and documents.
