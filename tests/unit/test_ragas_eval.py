@@ -15,6 +15,16 @@ def test_contexts_come_from_every_passage_the_tools_returned_without_repeats():
     assert r.contexts_from(results) == ["رسوم الشحن 60 جنيه", "7 أيام"]
 
 
+def test_tools_used_lists_the_called_tool_names_in_order():
+    class Call:
+        def __init__(self, name):
+            self.name = name
+
+    results = [(Call("get_order_status"), {}), (Call("policy_search"), {"sections": []})]
+    assert r.tools_used(results) == ["get_order_status", "policy_search"]
+    assert r.tools_used([]) == []
+
+
 def test_the_reference_is_the_labelled_section_text():
     texts = {("shipping", 3): "الشحن 60", ("returns", 1): "14 يوم"}
 
