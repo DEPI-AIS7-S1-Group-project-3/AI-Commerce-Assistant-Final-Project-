@@ -26,7 +26,7 @@ These are checks that run without the live demo. None replaces the live run belo
 | Policy retrieval, 32 answerable questions | `semantic` hit@1 97%, hit@3 100%; `hybrid` 59% and 91% | `docs/rag-retrieval.md`, `scripts/retrieval_eval.py` |
 | Reranking, same questions, OpenAI `gpt-6-luna` | 100% hit@1 for both modes, 38 of 38 searches reranked, about 1.5 s added per search; off by default | `docs/rag-retrieval.md` |
 | Tool calling through every provider in the chain | `llm_probe` on 2026-12-07: Gemini, OpenAI and Groq answered with a tool call | `scripts/llm_probe.py` |
-| RAGAS (faithfulness, relevancy, context precision and recall) | Not recorded yet: paste the table into `docs/ragas-baseline.md` | `scripts/ragas_eval.py` |
+| RAGAS, 29 of 32 answerable questions scored (2026-12-08, judge `gpt-6.1-terra`) | faithfulness 0.95, context precision 0.95, context recall 1.00, answer relevancy 0.44 (noisy on our replies); 3 questions answered without searching the policies | `docs/ragas-baseline.md`, `scripts/ragas_eval.py` |
 
 The planner and retrieval sets were written by the team, so the numbers show that the cases we
 thought of pass, not how the system behaves on questions we did not think of.

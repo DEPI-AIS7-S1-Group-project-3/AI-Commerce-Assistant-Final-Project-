@@ -53,5 +53,43 @@ relevancy. The six questions the policies do not answer are left out (`retrieval
 
 ## Results
 
-Not run yet. After the first run, paste the table here with the date, the judge, whether the
-vector index was on, and the three replies that scored lowest with a note on what was wrong.
+First recorded run, 2026-12-08. Judge `gpt-6.1-terra`, default retrieval settings (reranking off),
+no keyword-fallback warning was printed, so the agent searched the vector index.
+
+29 of the 32 questions were answered with retrieved passages and scored. One judge call timed out
+(question 24, answer relevancy), so that metric scored 28.
+
+| Metric | Mean | Min | Scored |
+|---|---|---|---|
+| faithfulness | 0.95 | 0.50 | 29/32 |
+| answer relevancy | 0.44 | 0.08 | 28/32 |
+| context precision | 0.95 | 0.81 | 29/32 |
+| context recall | 1.00 | 1.00 | 29/32 |
+
+How to read it:
+
+- **Retrieval is fine.** Precision 0.95 and recall 1.00 agree with `retrieval_eval`: when the agent
+  searches, the right section comes back near the top.
+- **Faithfulness 0.95 is good, with three replies below 0.7** (below). None of them states a wrong
+  policy; each adds a sentence of its own that the passages do not contain.
+- **Answer relevancy 0.44 is not a quality score here.** RAGAS asks the judge to rebuild the
+  question from the reply and compares embeddings. Our replies end with citation lines and often
+  tell a visitor to log in, and the lowest scores fall on replies that do answer the question
+  (question 16 scored 0.14 with a correct, cited answer). Track it from run to run, do not use
+  it as a pass mark.
+- **3 of 32 questions got no passage at all** (questions 8, 17 and 23: the courier is late, how
+  long the warranty lasts, who to call when the device breaks). `retrieval_eval` finds the right
+  section for the same questions, so the agent answered without calling the policy tool. The run
+  did not print those replies. This is the one real finding of the baseline.
+
+Lowest faithfulness, from the replies the script printed:
+
+| Question | Score | What was wrong |
+|---|---|---|
+| 27 لغيت الأوردر وكنت دافع بالفيزا، فلوسي فين؟ | 0.60 | the reply adds that it cannot see the order and asks to log in; that is the agent's own sentence, not from the policy |
+| 9 العلبة وصلتني مكسورة، أعمل ايه؟ | 0.67 | "the order must be delivered and the product returnable per its page" is a condition stitched from three cited sections |
+| 7 أعرف منين الأوردر بتاعي وصل لفين؟ | 0.67 | same pattern as 27: the "log in first" sentence is not in the passages |
+
+These readings come from the printed replies, not from the judge's per-claim verdicts.
+
+To follow up: run `--ids 8 17 23 --show` to see what the agent answered, and rerun question 24.
