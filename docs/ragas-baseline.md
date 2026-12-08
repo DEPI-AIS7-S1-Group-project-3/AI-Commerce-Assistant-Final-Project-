@@ -100,5 +100,12 @@ so the behaviour is not stable from run to run: judge a fix over several runs, n
 Support prompt now says to search the policies first in these questions and to add the log-in
 sentence after the answer (`fix/support-search-first`); rerun the 32 questions to record the effect.
 
-In that second run question 24 scored faithfulness 0.40: the reply says the cancellation is free
-of charge, which the cancellation section may not say. Check the section before changing the prompt.
+After the prompt change, the same four questions (8, 17, 23, 24) were run again: **4 of 4 were
+answered with retrieved passages**. Questions 8 and 17 now give the policy rule first and the
+log-in sentence after it. The four-question means (faithfulness 0.68, context precision 0.77,
+context recall 1.00, answer relevancy 0.36) are not comparable with the 32-question baseline above;
+the full run has still to be repeated.
+
+Question 24 scores faithfulness 0.40 in both runs, and the cancellation policy does say it (section
+1: "من غير أي رسوم"). The sentences the judge cannot find in the passages are the reply's own
+(the order assistant has to be asked to cancel). Treat that score as the judge, not the answer.
