@@ -30,7 +30,7 @@ import math
 import sys
 import time
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -39,6 +39,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ai_commerce_marketplace.agents.router.graph import ChatResult, handle_chat
+from ai_commerce_marketplace.database.models.order import Order
 from ai_commerce_marketplace.database.models.user import User
 from ai_commerce_marketplace.database.session import SessionLocal
 from ai_commerce_marketplace.llm import LLMClient, LLMError, get_llm_client
@@ -152,6 +153,25 @@ def check_case(case: Mapping[str, Any], seen: Observed) -> Verdict:
     return Verdict(routing, tools_ok, problems)
 
 
+def unmet_requirement(
+    case: Mapping[str, Any], status_of: Callable[[int], str | None]
+) -> str | None:
+    """Why a case cannot run on the current data, or None.
+
+    ``demo_run`` cancels order 10002 after a "yes", so a case that needs it says what it needs.
+    """
+    need = case.get("requires")
+    if not need:
+        return None
+    actual = status_of(need["order_id"])
+    if actual == need["status"]:
+        return None
+    return (
+        f"order {need['order_id']} is '{actual}', the case needs '{need['status']}': "
+        "run `uv run python -m scripts.demo_reset`"
+    )
+
+
 def percentile(values: Sequence[float], p: float) -> float:
     """Nearest-rank percentile, 0 for no values."""
     if not values:
@@ -211,6 +231,12 @@ def run(
         user = users[case["actor"]]
         if case["actor"] != "visitor" and user is None:
             rows.append({**base, "passed": False, "error": "demo user not found: seed first"})
+            continue
+        why = unmet_requirement(
+            case, lambda i: session.scalar(select(Order.status).where(Order.id == i))
+        )
+        if why:
+            rows.append({**base, "passed": False, "error": why})
             continue
         began = time.monotonic()
         try:
