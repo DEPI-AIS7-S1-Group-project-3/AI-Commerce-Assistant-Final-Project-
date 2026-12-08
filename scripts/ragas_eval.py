@@ -109,8 +109,13 @@ def section_lookup(session: Session) -> Callable[[str, int], str]:
     return lookup
 
 
-def answer(llm: LLMClient, session: Session, question: str) -> tuple[str, list[str]]:
-    """What a visitor would be told, and the passages that answer was built from."""
+def tools_used(tool_results: Sequence[tuple[Any, Mapping[str, Any]]]) -> list[str]:
+    """Names of the tools the agent called, in order."""
+    return [str(getattr(call, "name", call)) for call, _ in tool_results]
+
+
+def answer(llm: LLMClient, session: Session, question: str) -> tuple[str, list[str], list[str]]:
+    """What a visitor would be told, the passages it was built from and the tools called."""
     now = datetime.now(UTC)
     ctx = ToolContext(session=session, customer_id=None, now=now)
     result = runner.run_agent(llm, AGENTS["support"], ctx, question, today=now.date())
@@ -122,7 +127,7 @@ def answer(llm: LLMClient, session: Session, question: str) -> tuple[str, list[s
         action_done=False,
         check_citations=True,
     )
-    return reply, contexts_from(result.tool_results)
+    return reply, contexts_from(result.tool_results), tools_used(result.tool_results)
 
 
 def collect(
@@ -138,12 +143,18 @@ def collect(
         row = Row(q["id"], q["question"], reference=reference_for(q["expected"], lookup))
         if number and delay:
             time.sleep(delay)
+        tools: list[str] = []
         try:
-            row.reply, row.contexts = answer(llm, session, row.question)
+            row.reply, row.contexts, tools = answer(llm, session, row.question)
         except LLMError as e:
             row.errors.append(f"agent: {e.code}: {str(e)[:100]}")
         if not row.errors and not row.contexts:
-            row.errors.append("agent: no policy passage was retrieved")
+            # Say what the agent did instead, so the reason is in the output and not a guess.
+            called = ", ".join(tools) or "no tool"
+            reply = row.reply[:160]
+            row.errors.append(
+                f"agent: no policy passage was retrieved (called: {called}; reply: {reply!r})"
+            )
         rows.append(row)
     return rows
 
