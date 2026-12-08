@@ -92,4 +92,13 @@ Lowest faithfulness, from the replies the script printed:
 
 These readings come from the printed replies, not from the judge's per-claim verdicts.
 
-To follow up: run `--ids 8 17 23 --show` to see what the agent answered, and rerun question 24.
+Cause of the missing passages, from a second run of questions 8, 17, 23 and 24 (the script now
+prints the tools called): for questions 8 and 17 a visitor asks about "my device" or "the courier
+was late", the agent called the order tool first, got `login_required` and answered only "log in",
+without searching the policies. Question 23 did search this time and scored (faithfulness 0.83),
+so the behaviour is not stable from run to run: judge a fix over several runs, not one. The
+Support prompt now says to search the policies first in these questions and to add the log-in
+sentence after the answer (`fix/support-search-first`); rerun the 32 questions to record the effect.
+
+In that second run question 24 scored faithfulness 0.40: the reply says the cancellation is free
+of charge, which the cancellation section may not say. Check the section before changing the prompt.

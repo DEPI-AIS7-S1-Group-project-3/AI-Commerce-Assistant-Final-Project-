@@ -18,6 +18,12 @@ def test_prompt_is_read_only_and_hands_actions_to_order_actions():
     assert "مساعد الطلبات" in p
 
 
+def test_prompt_searches_the_policies_before_asking_a_visitor_to_log_in():
+    p = build_system_prompt(date(2026, 11, 20))
+    assert "ابحث في\n   السياسات الأول في كل مرة" in p
+    assert "ممنوع ترد بـ«سجّل دخولك» لوحدها" in p
+
+
 def test_prompt_never_names_internal_tools():
     p = build_system_prompt(date(2026, 11, 20))
     for name in REGISTRY:
