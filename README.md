@@ -117,6 +117,7 @@ How it stays safe and predictable (details in [docs/router-decisions.md](docs/ro
 | `uv run --with ragas==0.4.4 --with openai python -m scripts.ragas_eval` | RAGAS scores (faithfulness, relevancy, context precision and recall) of the Support Agent's policy answers; needs `OPENAI_API_KEY`, see `docs/ragas-baseline.md` |
 | `uv run python -m scripts.planner_eval` | how a message is split into tasks (no model, no database); add `--mode hybrid` or `--mode llm` to test the model planner (`PLANNER_MODE`) |
 | `uv run python -m scripts.orchestration_eval` | compound messages end to end, with the real model; nothing is saved |
+| `uv run python -m scripts.pipeline_eval` | 26 messages from a visitor, a customer and a seller through the whole assistant: right agent, right tools, no write tool, no leak; time and tokens; nothing is saved |
 | `uv run python -m scripts.chat_smoke` | end to end: cancel with confirmation, visitor limits |
 | `uv run python -m scripts.demo_run --out demo-transcript.md` | the 16 demo questions, with a transcript to read |
 | `uv run python -m scripts.demo_reset` | puts the demo data back to its starting state |
@@ -191,7 +192,7 @@ src/ai_commerce_marketplace/
   agents/        runner, catalog, tool_specs, shopping/ support/ order_actions/ seller/, router/ (LangGraph)
   llm/           provider-neutral LLM client: Gemini, Groq, OpenRouter, fallback and cooldown
 frontend/        React + Vite app (store and assistant)
-scripts/         seed, demo_reset, demo_run, router_eval, chat_smoke, llm_probe, index_knowledge, retrieval_eval (`--rerank`), support_eval, ragas_eval, planner_eval, orchestration_eval
+scripts/         seed, demo_reset, demo_run, router_eval, chat_smoke, llm_probe, index_knowledge, retrieval_eval (`--rerank`), support_eval, ragas_eval, planner_eval, orchestration_eval, pipeline_eval
 migrations/      Alembic environment and versions
 tests/           pytest suite (real PostgreSQL)
 docs/            architecture.md, api-contracts.md, development-guide.md, demo-data.md,
