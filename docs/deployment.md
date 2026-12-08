@@ -179,9 +179,10 @@ Each process opens its own database connection pool (SQLAlchemy defaults: 5 conn
 overflow). Check PostgreSQL's `max_connections` (100 by default) before adding processes.
 
 What to measure first: the read routes handled 108.7 requests per second on one instance (see
-[load-baseline.md](load-baseline.md)). The chat route was not load-tested, and its time is mostly
-the model providers' response time, not the app's. Scale by adding processes only after measuring
-the chat route with a live model key.
+[load-baseline.md](load-baseline.md)). The chat route answered 50 chats at 5 at a time with p50
+3.70 s and p95 6.13 s on OpenAI (see [chat-load-baseline.md](chat-load-baseline.md)). Almost all
+of that is the model's response time, so more app processes help only until the model
+provider's own rate limit is reached.
 
 ## Known gaps before a public launch
 

@@ -41,3 +41,27 @@ def test_the_default_paths_are_all_real_read_routes():
     client = TestClient(create_app())
     for path in DEFAULT_PATHS:
         assert client.get(path).status_code != 404, path
+
+
+def test_chat_mode_refuses_more_than_the_cap_before_sending_anything():
+    from scripts.load_test import MAX_CHATS, run_chat
+
+    # An unreachable address: if the cap were not checked first, this would try to connect.
+    with pytest.raises(ValueError):
+        run_chat("http://127.0.0.1:9", ("hi",), MAX_CHATS + 1, 1)
+    with pytest.raises(ValueError):
+        run_chat("http://127.0.0.1:9", ("hi",), 0, 1)
+
+
+def test_status_counts_name_each_code():
+    from scripts.load_test import statuses
+
+    samples = [Sample("/assistant/chat", 200, 1.0)] * 3
+    samples += [Sample("/assistant/chat", 503, 0.5), Sample("/assistant/chat", None, 120.0)]
+    assert statuses(samples) == "200 x3, 503 x1, no answer x1"
+
+
+def test_the_read_test_still_refuses_chat_paths_without_the_flag():
+    from scripts.load_test import main
+
+    assert main(["--paths", "/assistant/chat", "--requests", "1"]) == 2

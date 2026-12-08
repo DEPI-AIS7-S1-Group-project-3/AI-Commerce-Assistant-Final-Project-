@@ -112,6 +112,7 @@ How it stays safe and predictable (details in [docs/router-decisions.md](docs/ro
 | Command | What it checks |
 |---|---|
 | `uv run python -m scripts.router_eval` | the router on labelled messages, with the real model |
+| `uv run python -m scripts.load_test` | read routes under load (no model); add `--chat` to load-test the chat route, which calls the model on every request, see `docs/chat-load-baseline.md` |
 | `uv run python -m scripts.support_eval` | the Support Agent's answers and sources, with the real model (needs Qdrant) |
 | `uv run --with ragas==0.4.4 --with openai python -m scripts.ragas_eval` | RAGAS scores (faithfulness, relevancy, context precision and recall) of the Support Agent's policy answers; needs `OPENAI_API_KEY`, see `docs/ragas-baseline.md` |
 | `uv run python -m scripts.planner_eval` | how a message is split into tasks (no model, no database); add `--mode hybrid` or `--mode llm` to test the model planner (`PLANNER_MODE`) |
