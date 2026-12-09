@@ -333,5 +333,25 @@
       "shopping"
     ],
     "by": "rule"
+  },
+  {
+    "id": 34,
+    "message": "كنت قدمت طلب ارجاع على 10003؟",
+    "role": "customer",
+    "last_agent": null,
+    "expected": [
+      "support"
+    ],
+    "by": "rule"
+  },
+  {
+    "id": 35,
+    "message": "حالة طلب الإرجاع بتاعي إيه؟",
+    "role": "customer",
+    "last_agent": null,
+    "expected": [
+      "support"
+    ],
+    "by": "rule"
   }
 ]
