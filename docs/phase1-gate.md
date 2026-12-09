@@ -26,7 +26,8 @@ These are checks that run without the live demo. None replaces the live run belo
 | Policy retrieval, 32 answerable questions | `semantic` hit@1 97%, hit@3 100%; `hybrid` 59% and 91% | `docs/rag-retrieval.md`, `scripts/retrieval_eval.py` |
 | Reranking, same questions, OpenAI `gpt-6-luna` | 100% hit@1 for both modes, 38 of 38 searches reranked, about 1.5 s added per search; off by default | `docs/rag-retrieval.md` |
 | Tool calling through every provider in the chain | `llm_probe` on 2026-12-07: Gemini, OpenAI and Groq answered with a tool call | `scripts/llm_probe.py` |
-| RAGAS, 29 of 32 answerable questions scored (2026-12-08, judge `gpt-6.1-terra`) | faithfulness 0.95, context precision 0.95, context recall 1.00, answer relevancy 0.44 (noisy on our replies); 3 questions answered without searching the policies | `docs/ragas-baseline.md`, `scripts/ragas_eval.py` |
+| RAGAS, 32 of 32 answerable questions scored (2026-12-09, judge `gpt-6.1-terra`, after the Support prompt fix) | faithfulness 0.89 (0.95 in the first run; one judge artifact moves it by 0.03), context precision 0.94, context recall 1.00, answer relevancy 0.44 (noisy on our replies); the three questions that were answered without searching now cite the policy | `docs/ragas-baseline.md`, `scripts/ragas_eval.py` |
+| Whole assistant with a real model, 92 cases x 3 runs (2026-12-09) | 264/276 passed, routing 98%, right tools 97%, p50 5.0 s, p95 10.7 s; the 12 failures came from 6 cases, one real (a filed-return question routed to Order Actions, fixed in the router) | `docs/pipeline-eval.md`, `scripts/pipeline_eval.py` |
 
 The planner and retrieval sets were written by the team, so the numbers show that the cases we
 thought of pass, not how the system behaves on questions we did not think of.
