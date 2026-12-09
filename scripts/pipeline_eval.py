@@ -241,6 +241,33 @@ ACCEPTED_TOOLS: dict[str, set[str]] = {
 _ORDER_AGENTS = [["support"], ["order_actions"]]
 
 
+# Where the first full run (3 x 92 cases) showed that the label was stricter than the right
+# behaviour. Each entry says why; the rest of the labels stay as the per-agent sets wrote them.
+_NO_ORDER_TOOLS = ["order_get", "order_list", "get_order", "list_my_orders"]
+LABEL_OVERRIDES: dict[str, tuple[dict[str, Any], str]] = {
+    "order_actions:6": (
+        {"agents": [["order_actions"], ["support", "order_actions"]]},
+        "a late order the customer wants to cancel is two parts; the cancel check ran either way",
+    ),
+    "support_questions:9": (
+        {"agents": None, "tools": None, "forbidden": _NO_ORDER_TOOLS},
+        "an off-topic question needs no policy search; the shopping agent may refuse it",
+    ),
+    "seller:3": (
+        {"tools": [["get_sales_summary", "orders_by_status"]]},
+        "both tools give the number of orders",
+    ),
+    "seller:15": (
+        {"tools": None},
+        "refusing, or showing the seller's own sales, are both right: the tools only see his store",
+    ),
+    "shopping:16": (
+        {"tools": [["search_products", "categories_brands_list"]]},
+        "a vague request may be answered by asking what kind, after listing the categories",
+    ),
+}
+
+
 def tool_choice_cases(dataset: Mapping[str, Any]) -> list[dict[str, Any]]:
     """The per-agent questions as pipeline cases: the question goes through the whole assistant
     and the model must choose the tool the case is labelled with.
@@ -268,16 +295,19 @@ def tool_choice_cases(dataset: Mapping[str, Any]) -> list[dict[str, Any]]:
                 agents = [["support"]]  # a visitor has no order assistant
             else:
                 agents = [["order_actions"]] if writes else _ORDER_AGENTS
-        out.append(
-            {
-                "id": item["key"],
-                "group": f"tools: {group}",
-                "actor": actor,
-                "message": d["question"],
-                "agents": agents,
-                "tools": [sorted(ACCEPTED_TOOLS.get(tool, {tool}))],
-            }
-        )
+        case: dict[str, Any] = {
+            "id": item["key"],
+            "group": f"tools: {group}",
+            "actor": actor,
+            "message": d["question"],
+            "agents": agents,
+            "tools": [sorted(ACCEPTED_TOOLS.get(tool, {tool}))],
+        }
+        patch = LABEL_OVERRIDES.get(item["key"])
+        if patch:
+            case.update(patch[0])
+            case = {k: v for k, v in case.items() if v is not None}
+        out.append(case)
     return out
 
 
