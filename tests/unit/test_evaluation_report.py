@@ -98,6 +98,6 @@ def test_routing_scores_come_from_the_dataset():
     cases = build()["cases"]
     scores = routing_scores(cases)
     assert scores["planner_total"] == 46
-    assert scores["router_total"] == 33
+    assert scores["router_total"] == 35
     assert scores["planner_right"] == scores["planner_total"]
     assert scores["router_by_rules_right"] == scores["router_by_rules"]

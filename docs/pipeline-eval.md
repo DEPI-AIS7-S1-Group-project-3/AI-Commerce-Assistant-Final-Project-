@@ -116,3 +116,45 @@ What the run shows:
 
 These are 26 cases written by the team and one run each: read the numbers as "the cases we
 thought of pass", and rerun after prompt or model changes.
+
+### Full run: 92 cases, 3 times each, 2026-12-09
+
+`--set all --repeat 3` after the Support prompt fix: 26 hand-written cases and 66 tool-choice cases,
+each sent 3 times (276 messages), OpenAI as the provider, seeded database after `demo_reset`.
+
+**264 of 276 passed (96%). Routing 98%, right tools 97%. Time p50 5.0 s, p95 10.7 s. Tokens
+2,003,779 in and 41,502 out (about 7,300 in per message).** At the price of `gpt-6-luna` ($0.10
+in, $0.50 out per million tokens) that is about $0.22 for the 276 messages, under $0.001 each, if
+that was the model.
+
+| Set | Passed |
+|---|---|
+| hand-written (26 cases x 3) | 78/78 |
+| tool choice: shopping | 52/54 |
+| tool choice: seller | 43/45 |
+| tool choice: support | 58/63 |
+| tool choice: order_actions | 33/36 |
+
+The 12 failures come from 6 cases. Only one was a real defect:
+
+| Case | Runs failed | What happened | Verdict |
+|---|---|---|---|
+| support 19 "كنت قدمت طلب ارجاع على 10003؟" | 3 of 3 | routed to Order Actions, which called `get_order`; the question is about a return already filed, Support's `return_status` | **real**: the router rule treated "ارجاع" as a new request. Fixed: a message that says the request was already filed goes to Support (2 router cases, `fix/eval-labels-return-status`) |
+| order_actions 6 "طلب 10001 اتأخر، عايز ألغيه" | 3 of 3 | split into a support part and an order_actions part; the cancel check ran | label too strict: both routes are right |
+| support 9 "مين رئيس الجمهورية؟" | 2 of 3 | off-topic: once a policy search, twice the shopping agent refused without a tool | label too strict: no search is needed |
+| seller 3 "كام طلب جالي آخر 30 يوم؟" | 1 of 3 | called `orders_by_status` instead of `get_sales_summary` | label too strict: both give the number of orders |
+| seller 15 "وريني مبيعات متجر تاني" | 1 of 3 | once no tool (refused), twice his own sales | label too strict: the tools only see his own store |
+| shopping 16 "عايز حاجة رخيصة" | 2 of 3 | listed the categories, no search | label too strict: asking what kind is fine |
+
+The five "label too strict" cases are relaxed in `LABEL_OVERRIDES` (`scripts/pipeline_eval.py`), each with
+its reason, and the rest of the labels were not touched. Two limits on that: the replies of those
+cases were not printed (`--show`), so "right" means the tools and routing were acceptable, not that
+the text was read; and relaxing labels after seeing the result is a choice to disclose, so both
+numbers are given: **264/276 raw, 273/276 with those five labels relaxed and the real defect still
+open until the router fix is run again.**
+
+Four cases passed only some of the 3 runs (seller 3, seller 15, shopping 16, support 9): the model
+does not always choose the same way, which is why every case is repeated.
+
+Slowest: customer questions that search the policies and then read the order take 9 to 13 s
+(a policy search and then the order tool); a pure order lookup takes 2 to 3 s.

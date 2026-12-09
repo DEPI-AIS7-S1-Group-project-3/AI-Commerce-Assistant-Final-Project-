@@ -7,9 +7,9 @@ def scores(**changes):
     base = {
         "planner_total": 46,
         "planner_right": 46,
-        "router_total": 33,
-        "router_by_rules": 27,
-        "router_by_rules_right": 27,
+        "router_total": 35,
+        "router_by_rules": 29,
+        "router_by_rules_right": 29,
     }
     base.update(changes)
     return base
@@ -25,7 +25,7 @@ def test_a_planner_case_that_stops_passing_fails_the_gate():
 
 
 def test_a_decided_router_message_that_goes_wrong_fails_the_gate():
-    problems = failures(scores(router_by_rules_right=26))
+    problems = failures(scores(router_by_rules_right=28))
     assert any("router" in p and "1 decided" in p for p in problems)
 
 

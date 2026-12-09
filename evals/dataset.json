@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 202,
+  "count": 204,
   "cases": [
     {
       "key": "order_actions:1",
@@ -1683,6 +1683,38 @@
         "last_agent": "support",
         "expected": [
           "shopping"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:34",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "كنت قدمت طلب ارجاع على 10003؟",
+      "data": {
+        "id": 34,
+        "message": "كنت قدمت طلب ارجاع على 10003؟",
+        "role": "customer",
+        "last_agent": null,
+        "expected": [
+          "support"
+        ],
+        "by": "rule"
+      }
+    },
+    {
+      "key": "router:35",
+      "suite": "router",
+      "source": "src/ai_commerce_marketplace/agents/router/eval/messages.json",
+      "input": "حالة طلب الإرجاع بتاعي إيه؟",
+      "data": {
+        "id": 35,
+        "message": "حالة طلب الإرجاع بتاعي إيه؟",
+        "role": "customer",
+        "last_agent": null,
+        "expected": [
+          "support"
         ],
         "by": "rule"
       }

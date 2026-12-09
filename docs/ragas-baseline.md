@@ -95,10 +95,30 @@ These readings come from the printed replies, not from the judge's per-claim ver
 Cause of the missing passages, from a second run of questions 8, 17, 23 and 24 (the script now
 prints the tools called): for questions 8 and 17 a visitor asks about "my device" or "the courier
 was late", the agent called the order tool first, got `login_required` and answered only "log in",
-without searching the policies. Question 23 did search this time and scored (faithfulness 0.83),
-so the behaviour is not stable from run to run: judge a fix over several runs, not one. The
-Support prompt now says to search the policies first in these questions and to add the log-in
-sentence after the answer (`fix/support-search-first`); rerun the 32 questions to record the effect.
+without searching the policies. Question 23 did search that time, so the behaviour is not stable
+from run to run: judge a fix over several runs, not one. The Support prompt now says to search the
+policies first and to add the log-in sentence after the answer.
 
-In that second run question 24 scored faithfulness 0.40: the reply says the cancellation is free
-of charge, which the cancellation section may not say. Check the section before changing the prompt.
+### After the prompt change: full run, 2026-12-09
+
+Same judge (`gpt-6.1-terra`), same 32 questions, reranking off. **All 32 were answered with
+retrieved passages and scored.**
+
+| Metric | Mean | Min | Scored |
+|---|---|---|---|
+| faithfulness | 0.89 | 0.00 | 32/32 |
+| answer relevancy | 0.44 | 0.13 | 32/32 |
+| context precision | 0.94 | 0.50 | 32/32 |
+| context recall | 1.00 | 1.00 | 32/32 |
+
+- The three questions that were answered without a search are fixed: 8, 17 and 23 now cite the
+  policy. This is also the pipeline eval's result (cases 6, 7, 8 passed 3 runs out of 3).
+- Faithfulness moved from 0.95 (29 scored) to 0.89 (32 scored). The lowest five replies are not
+  wrong answers: question 9 scored 0.00 although its claim ("file a return for shipping damage
+  within 14 days") is in shipping section 8; the same reply scored 0.67 in the first run. Question 21
+  ("the screen broke, is the repair free?" answered "no, breakage is outside the warranty") is the
+  warranty policy's own exclusion. Questions 8, 24 and 27 add the assistant's own "log in" sentence.
+  One reply scored 0.00 moves the mean by 0.03, so **read faithfulness as 0.89 to 0.95 across the
+  two runs**, not as one number.
+- Context precision (0.94, was 0.95) and recall (1.00) did not change. Answer relevancy is still
+  not a quality score (see above).
