@@ -137,6 +137,10 @@ _SHOPPING = (
     "show",
     "under",
 )
+# "كنت قدمت طلب ارجاع": the return was already filed, so the customer asks about it. That is
+# Support's `return_status`, not a new request for Order Actions.
+_ALREADY_FILED = ("قدمت", "قدمته", "قدمنا", "اتقدم", "اتقدمت", "حاله طلب الارجاع", "حاله الارجاع")
+
 # Words that make a message a rules question even when it also contains an action word.
 _POLICY = ("سياسه", "شروط", "ينفع", "ممكن", "policy", "مده", "ازاي", "امتي", "كام يوم")
 
@@ -232,6 +236,9 @@ def route(message: str, role: Role, last_agent: Agent | None = None) -> Decision
     # A visitor cannot change an order: Support explains that signing in is needed.
     if action and "order_actions" not in allowed:
         return Decision("support", "rule", f"action:{action[0]} (visitor)")
+
+    if action and _hit(text, tokens, _ALREADY_FILED):
+        return Decision("support", "rule", "request already filed")
 
     if action:
         # "what is the cancellation policy" is a question about rules, not a request. So is
