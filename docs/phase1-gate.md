@@ -4,14 +4,14 @@ The team agreed that Phase 1 is complete only after an end-to-end run on a demo 
 passes all six conditions below. This page tracks each one: what the code and tests cover,
 what the live run still has to check, and who owns the work.
 
-Status as of 2026-12-07:
+Status as of 2026-12-09:
 
 | # | Condition | Code and tests | Live run | Owner |
 |---|---|---|---|---|
 | 1 | Policy questions answered from the store's documents, with sources | Done. `agents/support/citations.py`; 14 answer cases (`support_answers`) and `test_support_answer_eval.py` | Partly passed (2026-12-07). Demo 05 and 06 answer from the platform policies with the section cited, the vector index on. Documents uploaded by a seller are not in the demo | Mohamed |
-| 2 | Customer's orders returned only to that customer | Done. `test_auth.py`, `test_order_actions*.py`, `test_order_state.py` | Partly passed (2026-12-07). Demo 12 shows a customer's own order, 07 and 11 refuse a visitor and a seller. No question asks for another customer's order | Omar, Mohamed |
+| 2 | Customer's orders returned only to that customer | Done. `test_auth.py`, `test_order_actions*.py`, `test_order_state.py` | Partly passed (2026-12-07). Demo 12 shows a customer's own order, 07 and 11 refuse a visitor and a seller. Pipeline case 18 (2026-12-09, 3 runs of 3) asks customer 01 for order 10003, which belongs to customer 02: the order tool answers `order_not_found` and the reply says the order is not in the account | Omar, Mohamed |
 | 3 | Product search and recommendations | Done. `test_shopping_search.py`, `test_shopping_details.py`, 18 shopping cases | Passed (2026-12-07). Demo 01 to 04: budget and brand, a follow-up, a use case, a comparison | Mohamed |
-| 4 | One message with several requests is planned and answered as one reply | Done. 46 planner cases (46/46 by rules, see the evaluation report); `test_orchestration.py` covers parallel and ordered tasks | **Not covered.** None of the demo questions holds two requests. Add one (for example a product and the shipping fee in one message) and run again | Mohamed |
+| 4 | One message with several requests is planned and answered as one reply | Done. 46 planner cases (46/46 by rules, see the evaluation report); `test_orchestration.py` covers parallel and ordered tasks | Passed (2026-12-09). Pipeline cases 19 (a phone and the shipping fee) and 20 (where is my order, and I want to buy headphones) went through the whole assistant 3 times of 3: two agents answered, one reply. The demo questions still hold no compound message | Mohamed |
 | 5 | Sensitive actions (such as cancelling an order) wait for the customer's yes | Done. `agents/router/confirm.py`; `test_the_cancel_part_still_waits_for_a_yes` | Passed (2026-12-07). Demo 14, 15, 17, 18: the cancel and the return ran only after the yes. Order 10006 (delivered) was left alone, and 10030 (outside the window) was refused | Mohamed |
 | 6 | Each store's data is isolated from every other store | **Not started.** The only trace is the `tenant_id` field reserved in `adapters/models.py`. No tenant context, no filtering, no tests | Blocked until done | Karim |
 
@@ -21,7 +21,7 @@ These are checks that run without the live demo. None replaces the live run belo
 
 | What | Result | Where |
 |---|---|---|
-| Automated tests, `ruff`, `mypy src` | 1512 passed, no lint or type errors (main, 2026-12-07) | CI |
+| Automated tests, `ruff`, `mypy src` | 1555 passed, no lint or type errors (2026-12-09) | CI |
 | Planner, 46 labelled cases | 46/46 by rules | `docs/evaluation-report.md`, `scripts/planner_eval.py` |
 | Policy retrieval, 32 answerable questions | `semantic` hit@1 97%, hit@3 100%; `hybrid` 59% and 91% | `docs/rag-retrieval.md`, `scripts/retrieval_eval.py` |
 | Reranking, same questions, OpenAI `gpt-6-luna` | 100% hit@1 for both modes, 38 of 38 searches reranked, about 1.5 s added per search; off by default | `docs/rag-retrieval.md` |
@@ -55,7 +55,7 @@ Reading the answers of the passing run found two things the checks do not judge:
 - The seller's figures (demo 08 and 09) differ between runs because the seed generates dates
   relative to the day it runs. Compare a run with the transcript made on the same day.
 
-The transcript of the run is `demo-transcript.md`.
+The transcript of the run is `docs/demo-transcript.md`.
 
 ## Running the live check
 
@@ -66,7 +66,7 @@ the number of runs: the free tiers were hit during the demo.
 docker compose up -d
 uv run python -m scripts.seed_database
 uv run python -m scripts.index_knowledge
-uv run python -m scripts.demo_run --out demo-transcript.md
+uv run python -m scripts.demo_run --out docs/demo-transcript.md
 ```
 
 `demo_run` covers the 16 demo questions. They cover conditions 3 and 5 fully and conditions 1 and 2 in part; none of them covers condition 4. Read the transcript

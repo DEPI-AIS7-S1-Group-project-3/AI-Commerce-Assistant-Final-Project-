@@ -119,11 +119,11 @@ How it stays safe and predictable (details in [docs/router-decisions.md](docs/ro
 | `uv run python -m scripts.orchestration_eval` | compound messages end to end, with the real model; nothing is saved |
 | `uv run python -m scripts.pipeline_eval` | 26 messages from a visitor, a customer and a seller through the whole assistant: right agent, right tools, nothing changed, no leak; `--set tools --repeat 3` checks the model's tool choice on the per-agent questions; nothing is saved |
 | `uv run python -m scripts.chat_smoke` | end to end: cancel with confirmation, visitor limits |
-| `uv run python -m scripts.demo_run --out demo-transcript.md` | the 16 demo questions, with a transcript to read |
+| `uv run python -m scripts.demo_run --out docs/demo-transcript.md` | the 16 demo questions, with a transcript to read |
 | `uv run python -m scripts.demo_reset` | puts the demo data back to its starting state |
 | `uv run python -m scripts.check_tool_schemas` | every tool schema is strict enough for the models |
 
-Each agent also has an eval set in `tests/integration/` that runs without a model. The frontend contract for the chat response is in [docs/frontend-chat-contract.md](docs/frontend-chat-contract.md).
+Each agent also has an eval set in `tests/integration/` that runs without a model: it checks the tools and their answers, not which tool the model chooses (`pipeline_eval --set tools` checks that). Every result we quote, with the command, the date and the raw output, is in [docs/evaluation-results.md](docs/evaluation-results.md). The frontend contract for the chat response is in [docs/frontend-chat-contract.md](docs/frontend-chat-contract.md).
 
 ## Running the frontend
 
@@ -197,7 +197,9 @@ migrations/      Alembic environment and versions
 tests/           pytest suite (real PostgreSQL)
 docs/            architecture.md, api-contracts.md, development-guide.md, demo-data.md,
                  demo-runbook.md, router-decisions.md, seller-metrics.md, rag-ingestion.md,
-                 rag-indexing.md, rag-retrieval.md, return-policy.md, orchestration.md
+                 rag-indexing.md, rag-retrieval.md, return-policy.md, orchestration.md,
+                 evaluation-results.md (every result, with its source), pipeline-eval.md,
+                 ragas-baseline.md, phase1-gate.md, demo-transcript.md
 data/raw/        seed data (JSON); scripts/seed_generator/ regenerates part of it
 static/products/ placeholder product images
 .github/         CI workflow (ruff, mypy, pytest)
