@@ -14,7 +14,9 @@ from ai_commerce_marketplace.agents.seller import prompts, tools
 from ai_commerce_marketplace.agents.tool_specs import tool_specs as build_tool_specs
 from ai_commerce_marketplace.llm import LLMClient, LLMError, ToolSpec
 
-MAX_STEPS = runner.MAX_ROUNDS
+# Seller Agent needs extra rounds for multi-tool analysis.
+# Other agents continue using runner.MAX_ROUNDS.
+MAX_STEPS = 7
 
 UNAVAILABLE_ANSWER = "المساعد مش متاح دلوقتي. جرّب تاني بعد شوية."
 STOPPED_ANSWER = "مقدرتش أوصل لإجابة كاملة. جرّب تسأل بشكل أبسط أو تحدد الفترة."
@@ -42,13 +44,31 @@ def run_agent(
     today: date | None = None,
 ) -> AgentResult:
     try:
-        r = runner.run_agent(llm, SPEC, ctx, user_message, today=today, max_rounds=MAX_STEPS)
+        r = runner.run_agent(
+            llm,
+            SPEC,
+            ctx,
+            user_message,
+            today=today,
+            max_rounds=MAX_STEPS,
+        )
     except LLMError as e:
-        return AgentResult(answer=UNAVAILABLE_ANSWER, tool_trace=[], error=type(e).__name__)
+        return AgentResult(
+            answer=UNAVAILABLE_ANSWER,
+            tool_trace=[],
+            error=type(e).__name__,
+        )
+
     trace = [
         {"tool": t.tool, "args": t.arguments, "result": res}
         for t, (_, res) in zip(r.trace, r.tool_results, strict=True)
     ]
+
     if r.finish == "answered":
         return AgentResult(answer=r.reply, tool_trace=trace)
-    return AgentResult(answer=STOPPED_ANSWER, tool_trace=trace, stopped_early=True)
+
+    return AgentResult(
+        answer=STOPPED_ANSWER,
+        tool_trace=trace,
+        stopped_early=True,
+    )

@@ -91,13 +91,14 @@ def compare_periods(
 def top_products(
     ctx: ToolContext, date_from: str, date_to: str, limit: int = 5, worst: bool = False
 ) -> dict[str, Any]:
-    """Best (or worst) selling products in a period.
+    """Best-selling products by default, or worst-selling when explicitly requested.
 
     Args:
         date_from: Start of the period, inclusive, ISO date (e.g. 2026-10-06).
         date_to: End of the period, exclusive, ISO date (e.g. 2026-11-05).
         limit: How many products to return, 1 to 20 (e.g. 3).
-        worst: True for the least sold products instead of the best (e.g. false).
+        worst: Set to true ONLY when the user explicitly asks for the worst or least sold products.
+            Omit this argument when the user asks for best-selling or top products.
     """
 
     def run() -> dict[str, Any]:
@@ -190,7 +191,11 @@ REGISTRY: dict[str, dict[str, Any]] = {
     },
     "top_products": {
         "fn": top_products,
-        "description": "Best (or worst) selling products in a period.",
+        "description": (
+            "Returns best-selling products by default. "
+            "Use worst=true ONLY when the user explicitly asks for worst or least sold products. "
+            "Otherwise omit the worst argument entirely."
+        ),
         "params": ["date_from", "date_to", "limit", "worst"],
     },
     "low_stock_products": {
