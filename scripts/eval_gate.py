@@ -18,7 +18,7 @@ from typing import Any
 
 from scripts.evaluation_report import DATASET, routing_scores
 
-MIN_RULE_DECIDED = 27  # of the 33 router messages, as the rules decide them today
+MIN_RULE_DECIDED = 29  # of the 35 router messages, as the rules decide them today
 
 
 def failures(scores: dict[str, Any]) -> list[str]:
