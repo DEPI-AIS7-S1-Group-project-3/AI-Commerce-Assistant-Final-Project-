@@ -117,7 +117,7 @@ How it stays safe and predictable (details in [docs/router-decisions.md](docs/ro
 | `uv run --with ragas==0.4.4 --with openai python -m scripts.ragas_eval` | RAGAS scores (faithfulness, relevancy, context precision and recall) of the Support Agent's policy answers; needs `OPENAI_API_KEY`, see `docs/ragas-baseline.md` |
 | `uv run python -m scripts.planner_eval` | how a message is split into tasks (no model, no database); add `--mode hybrid` or `--mode llm` to test the model planner (`PLANNER_MODE`) |
 | `uv run python -m scripts.orchestration_eval` | compound messages end to end, with the real model; nothing is saved |
-| `uv run python -m scripts.pipeline_eval` | 26 messages from a visitor, a customer and a seller through the whole assistant: right agent, right tools, no write tool, no leak; time and tokens; nothing is saved |
+| `uv run python -m scripts.pipeline_eval` | 26 messages from a visitor, a customer and a seller through the whole assistant: right agent, right tools, nothing changed, no leak; `--set tools --repeat 3` checks the model's tool choice on the per-agent questions; nothing is saved |
 | `uv run python -m scripts.chat_smoke` | end to end: cancel with confirmation, visitor limits |
 | `uv run python -m scripts.demo_run --out demo-transcript.md` | the 16 demo questions, with a transcript to read |
 | `uv run python -m scripts.demo_reset` | puts the demo data back to its starting state |
