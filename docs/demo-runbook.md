@@ -57,7 +57,7 @@ uv run python -m scripts.demo_reset
 ## 2. Check the assistant with the real models (2 minutes)
 
 ```powershell
-uv run python -m scripts.demo_run --out demo-transcript.md
+uv run python -m scripts.demo_run --out docs/demo-transcript.md
 ```
 
 It asks the 18 demo questions below and prints every answer. Read them. This run cancels order 10002,
