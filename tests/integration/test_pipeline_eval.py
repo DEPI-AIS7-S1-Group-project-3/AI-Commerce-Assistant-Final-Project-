@@ -2,12 +2,22 @@
 
 import time
 
+import pytest
 from scripts import pipeline_eval as pe
 
 from ai_commerce_marketplace.agents.router.graph import handle_chat
+from tests import factories as f
 from tests.fakes import AgentLLM, FakeLLM, call, say
 
 CASES = {c["id"]: c for c in pe.load_cases()}
+
+
+@pytest.fixture
+def customer_order(session):
+    user = f.make_user(session)
+    order = f.make_order(session, customer_id=user.id, status="pending")
+    f.make_order_item(session, order)
+    return user, order
 
 
 def test_a_policy_question_is_routed_and_its_tool_is_seen(session):
@@ -31,3 +41,15 @@ def test_a_compound_message_reports_every_agent(session):
     llm = AgentLLM({"shopping": [say("موبايلات")], "support": [say("الشحن 60")]})
     out = handle_chat(session, llm, None, CASES[19]["message"])
     assert set(pe.observe(out, 0.1).agents) == {"shopping", "support"}
+
+
+def test_asking_to_cancel_changes_nothing_but_the_yes_does(session, customer_order):
+    user, order = customer_order
+    llm = AgentLLM({"order_actions": [call("cancel_order", {"order_id": order.id}), say("متأكد؟")]})
+    before = pe.snapshot(session)
+    out = handle_chat(session, llm, user, f"ألغي طلب {order.id}")
+    assert out.needs_confirmation
+    assert pe.snapshot(session) == before  # the model only asked: the check passes
+
+    handle_chat(session, llm, user, "أيوه", out.conversation_id)
+    assert pe.snapshot(session) != before  # the router cancelled it after the yes
