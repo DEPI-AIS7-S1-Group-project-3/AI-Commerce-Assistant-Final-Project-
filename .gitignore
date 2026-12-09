@@ -223,3 +223,15 @@ SHOPPING_AGENT_HANDOFF.md
 HANDOFF.md
 
 frontend/tsconfig.tsbuildinfo
+
+# Raw output of the eval scripts written in the project root while running them.
+# Keep the ones worth keeping in evals/results/ (see docs/evaluation-results.md).
+/all.json
+/all.txt
+/tools.json
+/pipeline.json
+/pipeline.txt
+/ragas.json
+/ragas.txt
+/ragas-gap.txt
+/rerank.txt
