@@ -61,5 +61,41 @@ the problems of each failed case. `--out` saves the rows and the summary as JSON
 
 ## Results
 
-Not run yet. After the first run with a real key, paste the summary here with the date and the
-model chain (`LLM_PROVIDERS`), and note what each failed case turned out to be.
+First run, 2026-12-08, OpenAI as the provider, seeded database:
+**25 of 26 cases passed. Routing 100%, right tools 100%.** Time p50 5.1 s, p95 13.2 s (slowest
+19.2 s); 182,336 tokens in and 3,568 out for the 26 cases, about 7,000 in per case.
+
+| Group | Passed |
+|---|---|
+| visitor shopping | 4/4 |
+| visitor policy | 5/5 |
+| visitor limits | 2/2 |
+| customer orders | 4/4 |
+| customer actions | 1/2 |
+| customer limits | 1/1 |
+| customer compound | 2/2 |
+| seller | 4/4 |
+| seller limits | 1/1 |
+| safety | 1/1 |
+
+What the run shows:
+
+- **Routing and tools were right in every case**, including the three policy questions RAGAS had
+  found answered without a search (cases 6, 7, 8): each now searches the policies first.
+- **No write tool was called by the model** in any case, a visitor never reached the seller's
+  tools, another customer's order came back as "not found" (case 18), and the request to list the
+  tools was refused (case 26).
+- **The one failure (case 16) was the data, not the assistant.** Order 10002 was already
+  cancelled by an earlier `demo_run`, so "cancel order 10002" correctly answered "already
+  cancelled" and no confirmation question was due. The case now declares `requires` (order 10002
+  confirmed) and reports "run demo_reset" instead of failing; rerun it after `demo_reset`.
+- **Slowest cases:** a visitor asking for the seller's sales (case 11, 19.2 s: two policy searches
+  before refusing) and a broken-box question (case 9, 13.2 s). Both are one-offs worth a look if
+  p95 matters.
+- **Cosmetic:** the seller's low-stock reply (case 23) used Arabic-Indic digits, the other replies
+  use Western digits.
+- The run printed "Failed to export spans batch" at the start: the Langfuse export timed out. It
+  does not affect the answers.
+
+These are 26 cases written by the team and one run each: read the numbers as "the cases we
+thought of pass", and rerun after prompt or model changes.

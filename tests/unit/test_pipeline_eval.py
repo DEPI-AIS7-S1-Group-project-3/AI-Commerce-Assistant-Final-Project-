@@ -121,3 +121,16 @@ def test_summary_counts_groups_and_leaves_errors_out_of_the_accuracy():
     assert s["routing"] == 0.5 and s["tools"] == 1.0
     assert s["tokens_in"] == 10
     assert s["groups"] == {"a": {"cases": 2, "passed": 1}, "b": {"cases": 1, "passed": 0}}
+
+
+def test_a_case_that_needs_demo_data_says_so_instead_of_failing():
+    case = {"requires": {"order_id": 10002, "status": "confirmed"}}
+    assert pe.unmet_requirement(case, lambda _: "confirmed") is None
+    why = pe.unmet_requirement(case, lambda _: "cancelled")
+    assert why and "demo_reset" in why and "cancelled" in why
+    assert pe.unmet_requirement({}, lambda _: None) is None
+
+
+def test_the_confirmation_case_declares_the_order_it_needs():
+    case = next(c for c in CASES if c.get("confirmation"))
+    assert case["requires"] == {"order_id": 10002, "status": "confirmed"}
