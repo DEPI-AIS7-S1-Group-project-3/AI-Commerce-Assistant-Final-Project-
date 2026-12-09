@@ -169,9 +169,9 @@ def test_tool_cases_are_well_formed_and_reachable_by_the_sender():
             if c["actor"] == "visitor"
             else "customer"
         )
-        for accepted in c["agents"]:
+        for accepted in c.get("agents") or []:
             assert set(accepted) <= set(ALLOWED[role]), c
-        for group in c["tools"]:
+        for group in c.get("tools") or []:
             assert set(group) <= ALL_TOOLS, c
 
 
@@ -206,3 +206,22 @@ def test_summary_lists_cases_that_passed_only_some_of_the_runs():
         {"id": "c", "group": "g", "passed": False, **ok},
     ]
     assert pe.summarize(rows)["flaky"] == ["a"]
+
+
+def test_every_label_override_names_a_real_case_and_says_why():
+    keys = {c["id"] for c in pe.tool_choice_cases(DATASET)}
+    for key, (patch, why) in pe.LABEL_OVERRIDES.items():
+        assert key in keys, key
+        assert patch and len(why) > 20, key
+
+
+def test_an_off_topic_question_passes_without_tools_but_not_with_order_data():
+    case = next(c for c in TOOL_CASES if c["id"] == "support_questions:9")
+    assert "agents" not in case and "tools" not in case
+    assert pe.check_case(case, seen(agents=["shopping"], tools=[])).passed
+    assert not pe.check_case(case, seen(agents=["support"], tools=["order_list"])).passed
+
+
+def test_a_vague_request_may_list_the_categories_first():
+    case = next(c for c in TOOL_CASES if c["id"] == "shopping:16")
+    assert pe.check_case(case, seen(agents=["shopping"], tools=["categories_brands_list"])).passed
