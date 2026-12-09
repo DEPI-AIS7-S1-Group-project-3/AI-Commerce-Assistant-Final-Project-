@@ -16,6 +16,8 @@ ROUTES = [
     ("الطلب بيوصل امتى؟", "customer", None, "support"),
     ("طلب رقم 10002 حالته ايه؟", "customer", None, "support"),
     ("فين طلبي؟", "customer", None, "support"),
+    ("كنت قدمت طلب ارجاع على 10003؟", "customer", None, "support"),  # already filed: its status
+    ("حالة طلب الإرجاع بتاعي إيه؟", "customer", None, "support"),
     ("عايز موبايل سامسونج رخيص", "visitor", None, "shopping"),
     ("قارن بين الاتنين دول", "customer", None, "shopping"),
     ("أرخص لابتوب عندكم", "customer", None, "shopping"),
