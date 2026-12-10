@@ -4,6 +4,8 @@ All data is synthetic. Brand names are real (nominative use), but model codes
 ("D140", "L5" ...) and prices are invented/approximate.
 """
 
+from typing import Any
+
 CAT_SLUG = {"mobile": "mobiles", "laptop": "laptops", "audio": "audio"}
 
 # brands exactly as in the team's data/raw/brands.json (slug, name, name_ar)
@@ -655,7 +657,7 @@ AUDIO = [
 
 # product-quality model used by the review generator (by 1-based product id within the catalog order below)
 # mean rating, optional complaint theme
-QUALITY = {}  # filled by build_products()
+QUALITY: dict[int, dict[str, Any]] = {}  # filled by build_products()
 
 
 def storage_text(gb):
@@ -710,6 +712,7 @@ def _specs_mobile(m):
 def build_products():
     prods = []
     pid = 0
+    bat: int | None  # mAh for phones, hours for laptops and audio; cables have none
     # mobiles
     for m in MOBILES:
         (
@@ -908,7 +911,7 @@ def build_products():
 
 def quality_for(products):
     """Mean rating + complaint theme per product (drives review generation)."""
-    q = {p["id"]: dict(mean=4.6, theme=None) for p in products}
+    q: dict[int, dict[str, Any]] = {p["id"]: dict(mean=4.6, theme=None) for p in products}
     by_sku = {p["sku"]: p["id"] for p in products}
     q[by_sku["AUD-ANK-S3"]] = dict(mean=3.0, theme="battery")  # earbuds: battery complaints
     q[by_sku["LAP-HP-HG5-16-512"]] = dict(mean=3.1, theme="heat")  # gaming laptop: heat / fan noise

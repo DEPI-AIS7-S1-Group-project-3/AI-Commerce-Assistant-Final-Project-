@@ -12,6 +12,7 @@ import random
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import catalog as C
 import texts as T
@@ -60,7 +61,7 @@ class Gen:
         for p in self.products:
             created = self.ago(self.rng.randint(100, 170))
             n_img = 3 if p["price_egp"] > 20000 else (2 if p["price_egp"] > 3000 else 1)
-            imgs = [
+            imgs: list[dict[str, Any]] = [
                 dict(
                     url=f"/static/products/{p['sku']}-{k}.svg",
                     alt_ar=f"{p['title_ar']} - صورة {k}",
@@ -423,7 +424,7 @@ class Gen:
                         items,
                         prods[0]["seller_id"],
                     )
-                    sp = dict(kind=spec_kind)
+                    sp: dict[str, Any] = dict(kind=spec_kind)
                     exp_days = 2 if addr["governorate"] in C.FAST_GOVERNORATES else 4
                     if spec_kind in ("delivered", "returned", "return_requested", "rejected"):
                         dur = max(

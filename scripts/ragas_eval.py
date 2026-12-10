@@ -192,8 +192,7 @@ def table(rows: Sequence[Row]) -> str:
 
 def weakest(rows: Sequence[Row], count: int = 5) -> list[Row]:
     """The questions with the lowest average score, to read first."""
-    scored = [(mean(list(r.scores.values())), r) for r in rows if r.scores]
-    scored = [(m, r) for m, r in scored if m is not None]
+    scored = [(m, r) for r in rows if r.scores and (m := mean(list(r.scores.values()))) is not None]
     return [r for _, r in sorted(scored, key=lambda pair: pair[0])[:count]]
 
 
