@@ -655,10 +655,6 @@ AUDIO = [
     ),
 ]
 
-# product-quality model used by the review generator (by 1-based product id within the catalog order below)
-# mean rating, optional complaint theme
-QUALITY: dict[int, dict[str, Any]] = {}  # filled by build_products()
-
 
 def storage_text(gb):
     return (
