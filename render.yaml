@@ -1,0 +1,61 @@
+# render.yaml: Render Blueprint for the Dokkan Tech demo (free plan).
+# Secrets and URLs marked `sync: false` are entered in the Render dashboard, never here.
+# Free Postgres is deleted 30 days after creation: re-sync this Blueprint, paste the new
+# DATABASE_URL, then re-run `scripts.seed_database` from a laptop against the External URL.
+
+databases:
+  - name: dokkan-db
+    databaseName: ai_commerce
+    user: app
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "16"
+
+services:
+  # Backend: the Dockerfile runs `alembic upgrade head` before starting uvicorn.
+  - type: web
+    name: dokkan-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      # Render's Internal Database URL, with the scheme changed to postgresql+psycopg://
+      - key: DATABASE_URL
+        sync: false
+      # JSON list, e.g. ["https://dokkan-web.onrender.com"]
+      - key: CORS_ORIGINS
+        sync: false
+      - key: LLM_PROVIDERS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      # No vector index on Render for now: the app runs without Qdrant when this is empty.
+      - key: QDRANT_URL
+        value: ""
+
+  # Frontend: React + Vite, built to static files and served from Render's CDN.
+  - type: web
+    name: dokkan-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    routes:
+      # React Router: every path serves index.html
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_USE_MOCK
+        value: "false"
+      # Full backend URL, e.g. https://dokkan-api.onrender.com
+      - key: VITE_API_URL
+        sync: false
