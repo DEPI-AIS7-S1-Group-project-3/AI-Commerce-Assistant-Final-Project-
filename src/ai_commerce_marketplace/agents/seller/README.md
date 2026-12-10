@@ -64,6 +64,23 @@ with SessionLocal() as s:
     )
     print(r.answer, r.tool_trace)
 ```
+## LLM eval (full agent, real model)
+
+```bash
+uv run python -m scripts.seller_llm_eval            # all 16 questions
+uv run python -m scripts.seller_llm_eval --start 5 --limit 4
+```
+
+Run on frozen seed data (`--anchor-date 2026-11-04T12:00:00`).
+
+| Check | Result |
+|---|---|
+| Tool selection and order | 16/16 |
+| Exact arguments | 16/16 |
+| Tool results vs gold (SQL) | 16/16 |
+| Expected numbers in the answer | 16/16 |
+| No unsupported causal claim | 2/2 |
+
 
 ## Tests and eval
 
