@@ -28,7 +28,7 @@ image (`.dockerignore` excludes it), so the secrets stay on the host.
 | `POSTGRES_PASSWORD` | yes | Password of the `app` database user. Compose refuses to start without it. |
 | `ENV` | yes | Set to `production` on a server. |
 | `JWT_SECRET` | yes | Signs login tokens. With `ENV=production` the app refuses to start while it is still the development value. Use a long random string. |
-| `CORS_ORIGINS` | yes | The frontend's URL(s), comma-separated, e.g. `https://shop.example.com`. The default allows only localhost. |
+| `CORS_ORIGINS` | yes | The frontend's URL(s) as a JSON list, e.g. `["https://shop.example.com"]` or `["https://a.example.com","https://b.example.com"]`. A plain or comma-separated URL stops the app from starting ("error parsing value for field cors_origins"). The default allows only localhost. |
 | `LLM_PROVIDERS` | yes | Order to try model providers, e.g. `gemini,groq`. |
 | `GEMINI_API_KEY`, `OPENAI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` | at least one provider | Keys for the providers listed in `LLM_PROVIDERS`. A provider without a key is skipped. OpenAI is paid but cheap (see `src/ai_commerce_marketplace/llm/README.md`). |
 | `GEMINI_API_KEY` + `QDRANT_URL` | for search over documents | Both are needed to index policy documents. See "Knowledge index" below. |
