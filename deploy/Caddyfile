@@ -1,0 +1,22 @@
+# HTTPS in front of the API (docker-compose.prod.yml). Caddy gets and renews the certificate
+# for {$DOMAIN} by itself and redirects http:// to https://.
+#
+# Caddy replaces any X-Forwarded-For header a client sends with the client's real address,
+# so a visitor cannot pretend to be someone else to get around the chat rate limit.
+{$DOMAIN} {
+	encode zstd gzip
+
+	reverse_proxy app:8000
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

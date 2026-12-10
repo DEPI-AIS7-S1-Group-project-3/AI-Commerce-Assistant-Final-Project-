@@ -4,7 +4,8 @@ This covers running the backend on one server with Docker Compose: the API, Post
 Qdrant. The frontend is deployed separately (see `frontend/README.md`). Local development
 setup is in the README; this page is for a server that other people use.
 
-Cloud hosting is not set up yet. The steps here are the ones a server needs now.
+Cloud hosting is not set up yet. The steps here are the ones a server needs now. For a server on
+the internet, also follow "Production server" below: it adds HTTPS and closes the other ports.
 
 ## What runs
 
@@ -94,6 +95,76 @@ docker compose up -d --build
 
 The app applies new migrations when it starts. A migration is not undone automatically. Take a
 database backup first (below) before a release that changes the schema.
+
+## Production server
+
+`docker-compose.prod.yml` is layered on top of `docker-compose.yml` for a server on the internet.
+It changes four things:
+
+| What | Development (`docker-compose.yml`) | Production (with `docker-compose.prod.yml`) |
+|---|---|---|
+| Who can reach the API | port `8000` on all interfaces, plain HTTP | only Caddy, on `80`/`443` with HTTPS; the app listens on `127.0.0.1:8000` |
+| Database port | `5433` on all interfaces | `127.0.0.1:5433` only |
+| After a crash or a reboot | stays stopped | `restart: unless-stopped` on every service |
+| Visitor address for the chat rate limit | the client's own address | read from Caddy's `X-Forwarded-For` (`FORWARDED_ALLOW_IPS`) |
+
+Caddy (`deploy/Caddyfile`) gets and renews the HTTPS certificate by itself. It needs a name that
+already points at the server: a domain with a DNS A record, or a free `<ip-with-dashes>.sslip.io`
+name (for the IP `203.0.113.7`, use `203-0-113-7.sslip.io`).
+
+### Set up the server once
+
+Any Linux server with Docker and about 2 GB of memory works, ARM (Oracle Always Free) or x86.
+Open ports 22, 80 and 443 in the cloud provider's firewall, and nothing else.
+
+```bash
+git clone https://github.com/DEPI-AIS7-S1-Group-project-3/AI-Commerce-Assistant-Final-Project-.git app
+cd app
+cp .env.production.example .env
+chmod 600 .env
+# fill in every CHANGE in .env
+sh deploy/update.sh
+```
+
+`.env.production.example` sets `COMPOSE_FILE`, so on the server a plain `docker compose ...`
+always includes the production file. `deploy/update.sh` builds, starts the stack and waits until
+`/health` answers. Then check from your own machine:
+
+```bash
+curl https://<DOMAIN>/health
+```
+
+Load the demo data and the index on the server as in "First deployment" above (the commands need
+`uv` on the server), and set the frontend's API address to `https://<DOMAIN>`.
+
+### Automatic deploys
+
+`.github/workflows/deploy.yml` deploys `main` after the `backend` checks pass on it. It logs in
+to the server over SSH, moves the server's copy forward to the commit that passed
+(`git merge --ff-only`) and runs `deploy/update.sh`. "Run workflow" in the Actions tab deploys
+the latest `main` by hand. While the `DEPLOY_HOST` secret is missing, the workflow only prints a
+note.
+
+To turn it on, make a key used only for deploys and add five repository secrets
+(**Settings > Secrets and variables > Actions**):
+
+```bash
+ssh-keygen -t ed25519 -N "" -f deploy_key       # on your machine
+# add deploy_key.pub to ~/.ssh/authorized_keys of the deploy user on the server
+ssh-keyscan -t ed25519 <server-ip>              # the server's host key, for DEPLOY_KNOWN_HOSTS
+```
+
+| Secret | Value |
+|---|---|
+| `DEPLOY_HOST` | The server's IP address or name |
+| `DEPLOY_USER` | The user that runs Docker on the server (in the `docker` group) |
+| `DEPLOY_PATH` | The project folder on the server, e.g. `/home/ubuntu/app` |
+| `DEPLOY_SSH_KEY` | The contents of `deploy_key` (the private key) |
+| `DEPLOY_KNOWN_HOSTS` | The line `ssh-keyscan` printed |
+
+Delete `deploy_key` from your machine once it is saved as a secret. A failed deploy leaves the
+running containers as they were when the build fails, and shows the app's last logs when the new
+app does not become healthy.
 
 ## Data and backups
 
@@ -186,15 +257,14 @@ provider's own rate limit is reached.
 
 ## Known gaps before a public launch
 
-- The Compose file publishes PostgreSQL on all network interfaces (`"5433:5432"`). On a server
-  reachable from the internet, change it to `"127.0.0.1:5433:5432"` or remove the line, since
-  the app reaches the database over the Compose network anyway.
-- The API is published on port 8000 without TLS. Put a reverse proxy with HTTPS in front of it.
-  No proxy is set up in this repository.
+- Run a server only with `docker-compose.prod.yml` (see "Production server"). The plain Compose
+  file publishes PostgreSQL and the API on all network interfaces, without HTTPS.
 - Qdrant has no API key. It is reachable only from the server itself, because it is published
   on `127.0.0.1`.
-- Cloud hosting is not set up yet. The backup restore was tested in a clean local container, not
+- Cloud hosting is not set up yet: the production files and the deploy workflow are ready, but
+  have not run on a real server. The backup restore was tested in a clean local container, not
   yet on a separate server.
+- Backups are taken by hand. Nothing runs `pg_dump` on a schedule yet.
 
 ## Troubleshooting
 

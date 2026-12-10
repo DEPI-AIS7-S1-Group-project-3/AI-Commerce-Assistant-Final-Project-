@@ -1,0 +1,51 @@
+# Production server: layered on top of docker-compose.yml.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Only Caddy is reachable from the internet (ports 80 and 443, HTTPS). The database, Qdrant and
+# the app listen on 127.0.0.1, so they can be used from the server itself (backups, the seed and
+# index scripts) but not from outside. See docs/deployment.md, "Production server".
+services:
+  db:
+    restart: unless-stopped
+    ports: !override
+      - "127.0.0.1:5433:5432"
+
+  qdrant:
+    restart: unless-stopped
+
+  app:
+    restart: unless-stopped
+    environment:
+      ENV: production
+      # Caddy sends the visitor's address in X-Forwarded-For. uvicorn uses it only from the
+      # addresses listed here. "*" is safe because the app port below is on 127.0.0.1, so the
+      # only thing that can reach it from outside the server is Caddy. Without this, every
+      # signed-out visitor would share Caddy's address and one chat rate limit.
+      FORWARDED_ALLOW_IPS: "*"
+    ports: !override
+      - "127.0.0.1:8000:8000"
+
+  caddy:
+    image: caddy:2.10-alpine
+    container_name: ai_commerce_caddy
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      # The public name of the API, e.g. api.example.com or 203-0-113-7.sslip.io. Caddy gets an
+      # HTTPS certificate for it on first start, so the name must already point at this server.
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # certificates: keep this volume, or Caddy asks for new ones each start
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:
