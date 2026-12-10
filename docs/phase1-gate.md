@@ -4,7 +4,7 @@ The team agreed that Phase 1 is complete only after an end-to-end run on a demo 
 passes all six conditions below. This page tracks each one: what the code and tests cover,
 what the live run still has to check, and who owns the work.
 
-Status as of 2026-12-09:
+Status as of 2026-12-10:
 
 | # | Condition | Code and tests | Live run | Owner |
 |---|---|---|---|---|
@@ -13,7 +13,7 @@ Status as of 2026-12-09:
 | 3 | Product search and recommendations | Done. `test_shopping_search.py`, `test_shopping_details.py`, 18 shopping cases | Passed (2026-12-07). Demo 01 to 04: budget and brand, a follow-up, a use case, a comparison | Mohamed |
 | 4 | One message with several requests is planned and answered as one reply | Done. 46 planner cases (46/46 by rules, see the evaluation report); `test_orchestration.py` covers parallel and ordered tasks | Passed (2026-12-09). Pipeline cases 19 (a phone and the shipping fee) and 20 (where is my order, and I want to buy headphones) went through the whole assistant 3 times of 3: two agents answered, one reply. The demo questions still hold no compound message | Mohamed |
 | 5 | Sensitive actions (such as cancelling an order) wait for the customer's yes | Done. `agents/router/confirm.py`; `test_the_cancel_part_still_waits_for_a_yes` | Passed (2026-12-07). Demo 14, 15, 17, 18: the cancel and the return ran only after the yes. Order 10006 (delivered) was left alone, and 10030 (outside the window) was refused | Mohamed |
-| 6 | Each store's data is isolated from every other store | **Not started.** The only trace is the `tenant_id` field reserved in `adapters/models.py`. No tenant context, no filtering, no tests | Blocked until done | Karim |
+| 6 | Each store's data is isolated from every other store | Done. A store is a row in `sellers`; `store_id` comes only from the token (`store_id_of` / `seller_id_for_user`, see "Store isolation" in `architecture.md`). Two stores side by side in `test_store_isolation.py` (dashboard, seller chat, the model naming a store); single routes in `test_seller_api.py` (`test_other_sellers_order_looks_missing`), `test_seller_products.py`, `test_return_policy_resolution.py` (`test_seller_changes_only_their_own_store`), `test_knowledge_api.py`, `test_rag_retrieval.py`, `test_support_retrieval.py` | Not run yet: two seller logins on the demo, each asks for its numbers and opens the other's order and product | Noura |
 
 ## Evidence measured so far
 
@@ -32,8 +32,8 @@ These are checks that run without the live demo. None replaces the live run belo
 The planner and retrieval sets were written by the team, so the numbers show that the cases we
 thought of pass, not how the system behaves on questions we did not think of.
 
-Condition 6 blocks the gate. Until it is built, two stores on the same database can see each
-other's products, orders and documents.
+Condition 6 is built and tested (2026-12-10). Its live check below has not run yet, and the gate
+waits for it.
 
 ## Live run of 2026-12-07
 
@@ -70,8 +70,13 @@ uv run python -m scripts.demo_run --out docs/demo-transcript.md
 ```
 
 `demo_run` covers the 16 demo questions. They cover conditions 3 and 5 fully and conditions 1 and 2 in part; none of them covers condition 4. Read the transcript
-against the table above, then record the result here. Condition 6 needs its own check once it
-exists.
+against the table above, then record the result here.
+
+Condition 6 is not in `demo_run`. Check it by hand on the same data, with two seller logins from
+the seed: each asks the assistant for its sales of the last 30 days and gets only its own numbers;
+then each opens an order and a product of the other store (`/seller/orders/{id}/status`,
+`PATCH /seller/products/{id}`, and `get_product_reviews` in the chat) and gets the same answer as
+for an id that does not exist.
 
 ## When the gate passes
 

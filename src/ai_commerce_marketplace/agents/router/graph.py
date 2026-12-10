@@ -22,7 +22,6 @@ from typing import Annotated, Any, TypedDict
 
 from langgraph.graph import END, StateGraph
 from langgraph.types import Send
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ai_commerce_marketplace.agents.catalog import AGENTS
@@ -44,10 +43,10 @@ from ai_commerce_marketplace.agents.support import tools as support_tools
 from ai_commerce_marketplace.core.config import settings
 from ai_commerce_marketplace.core.exceptions import AppError
 from ai_commerce_marketplace.database.models.conversation import Conversation
-from ai_commerce_marketplace.database.models.seller import Seller
 from ai_commerce_marketplace.database.models.user import User
 from ai_commerce_marketplace.llm import LLMClient, Message
 from ai_commerce_marketplace.services.rerank import LLMReranker
+from ai_commerce_marketplace.services.seller_analytics import store_id_of
 
 REJECTED = "Message must be 1 to 2000 characters"
 
@@ -105,10 +104,9 @@ def role_of(user: User | None) -> Role:
 def _context(session: Session, user: User | None, agent: Agent, llm: LLMClient) -> Any:
     """Build the agent's ToolContext from the authenticated user. Never from the model."""
     if agent == "seller":
-        seller_id = (
-            session.scalar(select(Seller.id).where(Seller.user_id == user.id)) if user else None
-        )
-        return seller_tools.ToolContext(session=session, seller_id=seller_id or -1)
+        # No store (a seller login without a sellers row): -1 matches nothing, so no data.
+        store_id = store_id_of(session, user)
+        return seller_tools.ToolContext(session=session, seller_id=store_id or -1)
     customer_id = user.id if user is not None else None
     if agent == "order_actions":
         return oa_tools.ToolContext(session=session, customer_id=customer_id or -1)

@@ -79,8 +79,9 @@ each vector:
 `store_id`, `store_name`, `document_id`, `source`, `file_type`, `policy_type`, `language`,
 `section_title`, `section_no`, `page_start`, `page_end`, `chunk_id`, `chunk_index`.
 
-**Every search must filter on `store_id`.** Today a store is a row in `sellers`. If tenancy
-introduces `tenant_id`, this is the field that maps to it.
+**Every search must filter on `store_id`.** A store is a row in `sellers`, and `store_id` is its
+id everywhere in the code. It comes from the token or from the customer's own order, never from
+the request or the model (see "Store isolation" in `architecture.md`).
 
 ## Known limits
 

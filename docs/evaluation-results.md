@@ -41,7 +41,8 @@ number is 264/276. See `docs/pipeline-eval.md`.
   measure for replies that end with a source line, so it is tracked but not used as a pass mark.
 - The replies of the cases whose labels were relaxed were not read.
 - The tool-choice questions use the Egyptian dialect only.
-- Condition 6 of the Phase 1 gate (each store's data isolated from every other store) is not built.
+- Condition 6 of the Phase 1 gate (each store's data isolated from every other store) is built and
+  tested, but its live check has not run yet.
 
 ## Numbers not to quote
 
