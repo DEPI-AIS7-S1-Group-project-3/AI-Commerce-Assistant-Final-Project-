@@ -18,9 +18,10 @@ Shopping tools all read through the adapter (ctx.commerce())
 
 ## Context
 
-`AdapterContext(customer_id, tenant_id)` is built by the router from the token, never by the
-model. `customer_id=None` is a visitor (orders raise `login_required`). `tenant_id` is reserved
-for multi-tenancy.
+`AdapterContext(customer_id, store_id)` is built by the router from the token, never by the
+model. `customer_id=None` is a visitor (orders raise `login_required`). `store_id` is a row in
+`sellers`; no adapter method reads it yet, because the customer tools cover the whole
+marketplace.
 
 ## Errors
 

@@ -7,12 +7,13 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ai_commerce_marketplace.core.enums import OrderStatus, ReturnStatus
+from ai_commerce_marketplace.core.enums import OrderStatus, ReturnStatus, Role
 from ai_commerce_marketplace.core.exceptions import NotFoundError
 from ai_commerce_marketplace.database.models.catalog import Product
 from ai_commerce_marketplace.database.models.order import Order, OrderItem, Return
 from ai_commerce_marketplace.database.models.review import Review
 from ai_commerce_marketplace.database.models.seller import Seller
+from ai_commerce_marketplace.database.models.user import User
 
 EXCLUDED = (OrderStatus.CANCELLED, OrderStatus.RETURNED)
 ZERO = Decimal("0.00")
@@ -34,9 +35,22 @@ class Period:
     date_to: datetime
 
 
+def _store_of(session: Session, user_id: int) -> int | None:
+    """The only place a user becomes a store (a row in ``sellers``)."""
+    return session.scalar(select(Seller.id).where(Seller.user_id == user_id))
+
+
+def store_id_of(session: Session, user: User | None) -> int | None:
+    """The store of the signed-in seller, or None for a visitor, a customer, or a seller login
+    without a store row. ``user`` comes from the token; the role in it decides, not the row."""
+    if user is None or user.role != Role.SELLER:
+        return None
+    return _store_of(session, user.id)
+
+
 def seller_id_for_user(session: Session, user_id: int) -> int:
-    """The only place a user becomes a seller id."""
-    sid = session.scalar(select(Seller.id).where(Seller.user_id == user_id))
+    """The store of a user who passed ``require_role(SELLER)``; 404 when it has no store row."""
+    sid = _store_of(session, user_id)
     if sid is None:
         raise NotFoundError("Seller profile not found", code="seller_not_found")
     return sid
