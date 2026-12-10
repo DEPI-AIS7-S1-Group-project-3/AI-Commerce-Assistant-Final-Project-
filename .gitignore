@@ -235,3 +235,10 @@ frontend/tsconfig.tsbuildinfo
 /ragas.txt
 /ragas-gap.txt
 /rerank.txt
+
+# Local Claude Code folder
+.claude/
+
+# Personal handoff and task notes (local only)
+handoff-*.md
+tasks-*.md
