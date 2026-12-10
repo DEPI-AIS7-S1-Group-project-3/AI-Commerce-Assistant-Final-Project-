@@ -10,6 +10,7 @@ from ai_commerce_marketplace.api.routes.assistant import get_llm
 from ai_commerce_marketplace.core.security import create_access_token
 from ai_commerce_marketplace.database.models.conversation import ChatMessage, Conversation
 from ai_commerce_marketplace.database.models.order import Order, Return
+from ai_commerce_marketplace.database.models.user import User
 from ai_commerce_marketplace.database.session import get_session
 from ai_commerce_marketplace.llm import AllProvidersFailed
 from tests import factories as f
@@ -211,6 +212,47 @@ def test_trace_is_hidden_unless_enabled(session, monkeypatch):
     monkeypatch.setattr(settings, "assistant_debug_trace", True)
     trace = chat(client, "عايز موبايل").json()["trace"]
     assert trace["route"]["by"] == "rule" and trace["tools"] == []
+
+
+@pytest.fixture
+def turn_metadata(monkeypatch):
+    """The metadata each assistant_turn is opened with, recorded instead of sent to Langfuse."""
+    from contextlib import contextmanager
+
+    from ai_commerce_marketplace.core import tracing
+
+    seen = []
+
+    class _Obs:
+        def update(self, **kw):
+            pass
+
+    @contextmanager
+    def record(name, as_type="span", **attrs):
+        if name == "assistant_turn":
+            seen.append(attrs["metadata"])
+        yield _Obs()
+
+    monkeypatch.setattr(tracing, "observation", record)
+    return seen
+
+
+def test_the_turn_trace_names_the_sellers_store_from_the_token(session, turn_metadata):
+    store = f.make_seller(session)
+    seller = session.get(User, store.user_id)
+    chat(make_client(session, FakeLLM(say("مفيش مبيعات"))), "مبيعاتي", seller)
+    assert turn_metadata == [{"user_id": seller.id, "store_id": store.id}]
+
+
+def test_a_customer_or_visitor_turn_has_no_store(session, turn_metadata):
+    customer = f.make_user(session)
+    client = make_client(session, FakeLLM(say("أهلا"), say("أهلا")))
+    chat(client, "عايز موبايل", customer)
+    chat(client, "عايز موبايل")
+    assert turn_metadata == [
+        {"user_id": customer.id, "store_id": None},
+        {"user_id": None, "store_id": None},
+    ]
 
 
 def test_orders_table_untouched_by_a_visitor(session):

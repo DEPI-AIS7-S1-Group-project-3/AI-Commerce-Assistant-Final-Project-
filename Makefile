@@ -16,14 +16,14 @@ test: test-db
 lint:
 	uv run ruff check .
 	uv run ruff format --check .
-	uv run mypy src
+	uv run mypy src scripts
 
 format:
 	uv run ruff check . --fix
 	uv run ruff format .
 
 typecheck:
-	uv run mypy src
+	uv run mypy src scripts
 
 seed:
 	uv run python -m scripts.seed_database

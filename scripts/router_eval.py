@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 from ai_commerce_marketplace.agents.router.classify import classify
-from ai_commerce_marketplace.agents.router.rules import route
+from ai_commerce_marketplace.agents.router.rules import Agent, route
 from ai_commerce_marketplace.llm import LLMError, get_llm_client
 
 EVAL = (
@@ -25,6 +25,7 @@ def main() -> int:
     llm = None
     wrong: list[str] = []
     for c in cases:
+        got: Agent | None
         decision = route(c["message"], c["role"], c["last_agent"])
         if decision is not None:
             got, how = decision.agent, "rule"

@@ -11,7 +11,7 @@ class AdapterContext(BaseModel):
     """Who is asking. Built from the token by the router, never by the model."""
 
     customer_id: int | None = None  # None = anonymous visitor
-    tenant_id: int | None = None  # reserved for multi-tenancy
+    store_id: int | None = None  # a row in sellers; reserved, no adapter reads it yet
 
 
 class ProductSummary(BaseModel):
