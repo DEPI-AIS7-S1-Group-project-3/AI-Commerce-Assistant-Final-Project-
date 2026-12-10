@@ -11,6 +11,7 @@ from ai_commerce_marketplace.database.models.user import User
 from ai_commerce_marketplace.database.session import get_session
 from ai_commerce_marketplace.llm import LLMClient, LLMError, get_llm_client
 from ai_commerce_marketplace.schemas.assistant import ChatIn, ChatOut
+from ai_commerce_marketplace.services.seller_analytics import store_id_of
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
 
@@ -35,10 +36,10 @@ def chat(
 ):
     who = f"user:{user.id}" if user else f"ip:{request.client.host if request.client else '?'}"
     assistant_limiter.check(who, settings.assistant_rate_limit_per_minute)
-    # The trace holds no IP address, only the internal user id.
-    with tracing.observation(
-        "assistant_turn", input=data.message, metadata={"user_id": user.id if user else None}
-    ) as turn:
+    # The trace holds no IP address, only the internal user id and, for a seller, the store
+    # (from the token), so the cost report can group turns by store (--by store_id).
+    who_meta = {"user_id": user.id if user else None, "store_id": store_id_of(session, user)}
+    with tracing.observation("assistant_turn", input=data.message, metadata=who_meta) as turn:
         try:
             result = handle_chat(session, llm, user, data.message, data.conversation_id)
         except LLMError:
