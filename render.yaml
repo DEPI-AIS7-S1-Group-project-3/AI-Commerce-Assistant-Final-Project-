@@ -1,7 +1,7 @@
 # render.yaml: Render Blueprint for the Dokkan Tech demo (free plan).
 # Secrets and URLs marked `sync: false` are entered in the Render dashboard, never here.
-# Free Postgres is deleted 30 days after creation: re-sync this Blueprint, paste the new
-# DATABASE_URL, then re-run `scripts.seed_database` from a laptop against the External URL.
+# Free Postgres is deleted 30 days after creation and has no backups: see "Render" in
+# docs/deployment.md for the backup, the restore and the 30-day reset.
 
 databases:
   - name: dokkan-db
@@ -25,9 +25,18 @@ services:
         value: production
       - key: JWT_SECRET
         generateValue: true
-      # Render's Internal Database URL, with the scheme changed to postgresql+psycopg://
+      # Render's Internal Database URL. The app adds the psycopg driver to postgresql://.
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: dokkan-db
+          property: connectionString
+      # Render sends traffic to $PORT (10000 by default); the image listens on 8000.
+      - key: PORT
+        value: "8000"
+      # Only Render's proxy can reach the app, so trust its X-Forwarded-For: the visitor rate
+      # limit then counts each visitor, not the proxy's address.
+      - key: FORWARDED_ALLOW_IPS
+        value: "*"
       # JSON list, e.g. ["https://dokkan-web.onrender.com"]
       - key: CORS_ORIGINS
         sync: false
