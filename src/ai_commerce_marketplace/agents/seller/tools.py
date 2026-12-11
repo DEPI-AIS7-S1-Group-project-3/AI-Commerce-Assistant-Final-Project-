@@ -8,7 +8,7 @@ Rules (see the Agents guide):
 """
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -37,7 +37,7 @@ def _parse_date(value: str, name: str) -> datetime:
         raise ToolInputError(
             "invalid_date", f"{name} must be an ISO date like 2026-10-01"
         ) from None
-    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+    return dt if dt.tzinfo else dt.replace(tzinfo=sa.CAIRO)  # a date is a Cairo day
 
 
 def _period(date_from: str, date_to: str, name: str = "period") -> Period:
