@@ -100,6 +100,7 @@ class TaskRunner:
                 task.text if compound else message,
                 [*history, *context],
                 today=cairo_today(self.now),  # the user's day, not the server's
+                max_rounds=AGENTS[task.agent].max_rounds,
             )
         except LLMError as e:
             return TaskResult(task, error=e, trace={"failed": e.code})

@@ -84,7 +84,10 @@ wrong split), the model is not asked. Only `llm` mode would catch those.
 ## Running (`agents/router/execution.py`)
 
 - LangGraph runs the tasks that are ready at the same time (the `Send` API). Each task is a
-  normal agent loop (`runner.run_agent`) with its own tool rounds and its own cap.
+  normal agent loop (`runner.run_agent`) with its own tool rounds and its own cap:
+  `AgentSpec.max_rounds` in `agents/catalog.py`, 7 model calls for Shopping and Seller (a search
+  then a details and a reviews lookup per product, or several sales queries) and 5 for the others.
+  Past the cap the agent answers with the apology.
 - The agents share one database session, which is not meant for two threads at once, so one
   lock guards every tool call. What overlaps is the wait for the LLM, which is the slow part.
 - A task never changes the conversation. A confirmation to store comes back in its result and
