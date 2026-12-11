@@ -242,3 +242,6 @@ frontend/tsconfig.tsbuildinfo
 # Personal handoff and task notes (local only)
 handoff-*.md
 tasks-*.md
+
+# Database backups (pg_dump): they hold the demo data
+*.dump
