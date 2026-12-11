@@ -152,3 +152,21 @@ def test_categories_brands_list_rejects_customer_id(session):
 
     assert r["ok"] is False
     assert r["error"] == "forbidden_argument"
+
+
+def test_a_ceiling_budget_keeps_the_cheaper_phone_of_the_same_brand(session):
+    """A budget like "بحدود 15 ألف" is a ceiling: no min price, so the cheaper phone stays."""
+    brand = f.make_brand(session, name="Samsung", name_ar="سامسونج")
+    cat = f.make_category(session, slug="srch-ceiling")
+    dear = f.make_product(
+        session, brand_id=brand.id, category_id=cat.id, price_egp=Decimal("14999")
+    )
+    cheap = f.make_product(
+        session, brand_id=brand.id, category_id=cat.id, price_egp=Decimal("6499")
+    )
+
+    ceiling = search(session, category="srch-ceiling", max_price=15000)
+    around = search(session, category="srch-ceiling", min_price=13500, max_price=16500)
+
+    assert {c["id"] for c in ceiling["products"]} == {dear.id, cheap.id}
+    assert [c["id"] for c in around["products"]] == [dear.id]  # what the old rule did
