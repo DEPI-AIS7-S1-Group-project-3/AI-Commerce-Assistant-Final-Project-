@@ -19,6 +19,8 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY alembic.ini ./
 COPY migrations ./migrations
 COPY src ./src
+# Seeded product images, served by the app at /static/products/
+COPY static ./static
 RUN uv sync --frozen --no-dev
 
 EXPOSE 8000

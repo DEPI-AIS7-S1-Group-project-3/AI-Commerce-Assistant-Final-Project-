@@ -4,7 +4,8 @@ This covers running the backend on one server with Docker Compose: the API, Post
 Qdrant. The frontend is deployed separately (see `frontend/README.md`). Local development
 setup is in the README; this page is for a server that other people use.
 
-Cloud hosting is not set up yet. The steps here are the ones a server needs now.
+The demo runs on Render's free plan instead (`render.yaml`): see "Render" below. The rest of
+this page is for a server you run yourself.
 
 ## What runs
 
@@ -27,7 +28,7 @@ image (`.dockerignore` excludes it), so the secrets stay on the host.
 | `POSTGRES_PASSWORD` | yes | Password of the `app` database user. Compose refuses to start without it. |
 | `ENV` | yes | Set to `production` on a server. |
 | `JWT_SECRET` | yes | Signs login tokens. With `ENV=production` the app refuses to start while it is still the development value. Use a long random string. |
-| `CORS_ORIGINS` | yes | The frontend's URL(s), comma-separated, e.g. `https://shop.example.com`. The default allows only localhost. |
+| `CORS_ORIGINS` | yes | The frontend's URL(s) as a JSON list, e.g. `["https://shop.example.com"]` or `["https://a.example.com","https://b.example.com"]`. A plain or comma-separated URL stops the app from starting ("error parsing value for field cors_origins"). The default allows only localhost. |
 | `LLM_PROVIDERS` | yes | Order to try model providers, e.g. `gemini,groq`. |
 | `GEMINI_API_KEY`, `OPENAI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` | at least one provider | Keys for the providers listed in `LLM_PROVIDERS`. A provider without a key is skipped. OpenAI is paid but cheap (see `src/ai_commerce_marketplace/llm/README.md`). |
 | `GEMINI_API_KEY` + `QDRANT_URL` | for search over documents | Both are needed to index policy documents. See "Knowledge index" below. |
@@ -184,6 +185,79 @@ What to measure first: the read routes handled 108.7 requests per second on one 
 of that is the model's response time, so more app processes help only until the model
 provider's own rate limit is reached.
 
+## Render (the demo)
+
+`render.yaml` is a Render Blueprint. It creates three things in Frankfurt, all on the free plan:
+
+| Name | What | Notes |
+|---|---|---|
+| `dokkan-db` | PostgreSQL 16 | Deleted 30 days after it is created; no backups on the free plan |
+| `dokkan-api` | the backend, built from `Dockerfile` | Sleeps after 15 minutes without traffic; the first request then takes about a minute |
+| `dokkan-web` | the frontend, built to static files | `VITE_API_URL` is read at build time |
+
+The API gets `DATABASE_URL` from the database (the app adds the `psycopg` driver to Render's
+`postgresql://`), a generated `JWT_SECRET`, `PORT=8000` and `FORWARDED_ALLOW_IPS=*` (only
+Render's proxy reaches the app, so the visitor rate limit counts each visitor's address). There
+is no Qdrant on Render: policy questions use the keyword search, which needs no index.
+
+### First deploy
+
+1. In the Render dashboard: **New > Blueprint**, pick this repository and the `main` branch.
+2. Fill in the values marked `sync: false`: `LLM_PROVIDERS` and the provider keys. Leave
+   `CORS_ORIGINS` and `VITE_API_URL` for step 4: the addresses exist only after the first deploy.
+3. Wait for both services to go live, then open `https://<dokkan-api>.onrender.com/health`.
+4. Set `CORS_ORIGINS` on `dokkan-api` to `["https://<dokkan-web>.onrender.com"]` and
+   `VITE_API_URL` on `dokkan-web` to `https://<dokkan-api>.onrender.com`, then redeploy
+   `dokkan-web` (its build reads the value).
+5. Load the demo data from your laptop, against the database's **External Database URL**
+   (dashboard > `dokkan-db` > Connections). The URL holds the password: paste it at the prompt,
+   never into a file, a chat or a commit.
+
+   ```bash
+   read -rs RENDER_DB_URL   # paste the External Database URL, then Enter
+   DATABASE_URL="$RENDER_DB_URL" uv run python -m scripts.seed_database
+   ```
+
+6. Check the client address: send a request with `-H "X-Forwarded-For: 6.6.6.6"` and read the
+   `dokkan-api` log. If the log shows `6.6.6.6` alone, Render passes the header through and a
+   visitor can choose the address the rate limit counts: note it in "Known gaps".
+
+### Updates
+
+Every merge to `main` redeploys `dokkan-api` and `dokkan-web`, and the API runs
+`alembic upgrade head` when it starts. A migration is not undone automatically, and the free
+database has no backups, so **take a backup before merging a pull request that adds a file to
+`migrations/versions/`.** To roll back code, open `dokkan-api` > Events, pick the last good deploy
+and choose Rollback; if a migration already ran, restore the backup as below.
+
+### Backup, restore test and the 30-day reset
+
+Back up from your laptop with the `postgres:16` image, so the `pg_dump` version matches:
+
+```bash
+read -rs RENDER_DB_URL
+docker run --rm postgres:16 pg_dump "$RENDER_DB_URL" -Fc > backup-$(date +%F).dump
+```
+
+Restore test (plan step 10): load the dump into an empty local container and compare the counts.
+
+```bash
+docker run -d --name restore-test -e POSTGRES_PASSWORD=test postgres:16
+sleep 5
+docker exec -i restore-test pg_restore -U postgres -d postgres --no-owner --no-acl < backup-$(date +%F).dump
+docker exec restore-test psql -U postgres -c "SELECT count(*) FROM products;"
+docker rm -f restore-test
+```
+
+Run the same count against Render (`docker run --rm postgres:16 psql "$RENDER_DB_URL" -c "..."`);
+they should match.
+
+When the database reaches its 30 days (the dashboard shows the date): take a backup, delete
+`dokkan-db`, and sync the Blueprint again (it creates a new one and gives its URL to the API).
+Then restore the backup into the new database with
+`docker run --rm -i postgres:16 pg_restore -d "$RENDER_DB_URL" --no-owner --no-acl < backup.dump`,
+or load fresh demo data with `seed_database` as in step 5.
+
 ## Known gaps before a public launch
 
 - The Compose file publishes PostgreSQL on all network interfaces (`"5433:5432"`). On a server
@@ -193,8 +267,8 @@ provider's own rate limit is reached.
   No proxy is set up in this repository.
 - Qdrant has no API key. It is reachable only from the server itself, because it is published
   on `127.0.0.1`.
-- Cloud hosting is not set up yet. The backup restore was tested in a clean local container, not
-  yet on a separate server.
+- The demo is on Render's free plan: the database is deleted after 30 days and has no
+  backups, and the API sleeps when idle. Backups are taken by hand (see "Render").
 
 ## Troubleshooting
 

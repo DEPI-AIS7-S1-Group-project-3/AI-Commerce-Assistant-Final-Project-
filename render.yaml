@@ -1,0 +1,74 @@
+# render.yaml: Render Blueprint for the Dokkan Tech demo (free plan).
+# Secrets and URLs marked `sync: false` are entered in the Render dashboard, never here.
+# Free Postgres is deleted 30 days after creation and has no backups: see "Render" in
+# docs/deployment.md for the backup, the restore and the 30-day reset.
+
+databases:
+  - name: dokkan-db
+    databaseName: ai_commerce
+    user: app
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "16"
+
+services:
+  # Backend: the Dockerfile runs `alembic upgrade head` before starting uvicorn.
+  - type: web
+    name: dokkan-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      # Render's Internal Database URL. The app adds the psycopg driver to postgresql://.
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dokkan-db
+          property: connectionString
+      # Render sends traffic to $PORT (10000 by default); the image listens on 8000.
+      - key: PORT
+        value: "8000"
+      # Only Render's proxy can reach the app, so trust its X-Forwarded-For: the visitor rate
+      # limit then counts each visitor, not the proxy's address.
+      - key: FORWARDED_ALLOW_IPS
+        value: "*"
+      # JSON list, e.g. ["https://dokkan-web.onrender.com"]
+      - key: CORS_ORIGINS
+        sync: false
+      - key: LLM_PROVIDERS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      # No vector index on Render for now: the app runs without Qdrant when this is empty.
+      - key: QDRANT_URL
+        value: ""
+
+  # Frontend: React + Vite, built to static files and served from Render's CDN.
+  - type: web
+    name: dokkan-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    routes:
+      # React Router: every path serves index.html
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_USE_MOCK
+        value: "false"
+      # Full backend URL, e.g. https://dokkan-api.onrender.com
+      - key: VITE_API_URL
+        sync: false
