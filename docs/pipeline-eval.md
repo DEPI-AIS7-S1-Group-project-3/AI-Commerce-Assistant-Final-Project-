@@ -158,3 +158,11 @@ does not always choose the same way, which is why every case is repeated.
 
 Slowest: customer questions that search the policies and then read the order take 9 to 13 s
 (a policy search and then the order tool); a pure order lookup takes 2 to 3 s.
+
+### Re-run of support 19 after the router fix, 2026-12-11
+
+`--set tools --ids support_questions:19`, seeded database, `LLM_PROVIDERS=gemini,openai,groq`:
+**passed.** Routed to Support, which called `return_status`: agents `support`, tools right, 4.9 s,
+5,622 tokens in and 63 out. Gemini answered 429 (daily quota) and OpenAI, next in the chain,
+answered. The reply says return 10003 is open and under review, which matches the seeded data.
+The one real defect of the 2026-12-09 run is closed; that run's raw score stays as measured.
