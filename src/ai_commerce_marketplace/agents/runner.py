@@ -46,6 +46,7 @@ class AgentSpec:
     registry: ToolRegistry
     call_tool: Callable[[Any, str, dict[str, Any]], dict[str, Any]]
     build_system_prompt: Callable[[date | None], str]
+    max_rounds: int = MAX_ROUNDS  # model calls per message before the apology
 
 
 @dataclass(frozen=True)
