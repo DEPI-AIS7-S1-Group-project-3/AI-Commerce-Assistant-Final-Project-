@@ -5,6 +5,13 @@ All numbers are computed in SQL by `services/seller_analytics.py`. The agent nev
 ## Scope
 - Every function takes `seller_id` (`sellers.id`) resolved from the token. Never from user text.
 - Period: `orders.created_at >= date_from AND orders.created_at < date_to` (start inclusive, end exclusive).
+- Days are **Cairo calendar days** (`Africa/Cairo`). A date such as `2026-11-12` means midnight
+  in Cairo at the start of that day, in the agent's tool arguments as in the dashboard.
+- **"The last N days"** is N Cairo calendar days, today included: from the start of
+  today − (N − 1) to the start of tomorrow (`last_days()`). The dashboard (`?days=N`) and the
+  Seller Agent's prompt both use it, so they give the same numbers for the same N; the agent's
+  reply names today as the last day. The comparison period is the N days before it. Until
+  2026-12-11 the dashboard counted back N × 24 hours from now instead (see `docs/phase1-gate.md`).
 
 ## Definitions
 | Metric | Definition |

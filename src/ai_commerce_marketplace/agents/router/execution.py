@@ -35,6 +35,7 @@ from ai_commerce_marketplace.agents.router.planner import Task
 from ai_commerce_marketplace.agents.router.rules import Agent
 from ai_commerce_marketplace.agents.runner import AgentSpec
 from ai_commerce_marketplace.llm import LLMError, Message
+from ai_commerce_marketplace.services.seller_analytics import cairo_today
 
 CARD_TOOLS = {"search_products", "products_compare", "product_get"}
 # What an agent is about, to say which part of a message could not be answered.
@@ -98,7 +99,7 @@ class TaskRunner:
                 self.make_context(task.agent),
                 task.text if compound else message,
                 [*history, *context],
-                today=self.now.date(),
+                today=cairo_today(self.now),  # the user's day, not the server's
             )
         except LLMError as e:
             return TaskResult(task, error=e, trace={"failed": e.code})

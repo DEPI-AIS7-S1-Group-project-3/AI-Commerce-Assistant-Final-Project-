@@ -76,7 +76,7 @@ def test_dashboard_numbers_and_daily_series(client, session, seller, seller_user
     assert Decimal(body["kpis"]["revenue"]) == Decimal("2500.00")
     assert body["kpis"]["orders_count"] == 2
     assert body["store_name"] == seller.store_name
-    assert len(body["daily"]) in (30, 31)  # Cairo days covered by the 30-day window
+    assert len(body["daily"]) == 30  # 30 Cairo days, today included
     assert sum(Decimal(d["revenue"]) for d in body["daily"]) == Decimal("2500.00")
     assert body["pending_actions"] == 2
 

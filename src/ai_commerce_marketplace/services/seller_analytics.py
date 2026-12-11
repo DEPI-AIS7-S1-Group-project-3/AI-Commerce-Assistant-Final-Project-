@@ -1,8 +1,9 @@
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -16,6 +17,7 @@ from ai_commerce_marketplace.database.models.seller import Seller
 from ai_commerce_marketplace.database.models.user import User
 
 EXCLUDED = (OrderStatus.CANCELLED, OrderStatus.RETURNED)
+CAIRO = ZoneInfo("Africa/Cairo")  # a seller's "day" is a Cairo calendar day
 ZERO = Decimal("0.00")
 
 
@@ -33,6 +35,22 @@ def _clean(text: str | None) -> str:
 class Period:
     date_from: datetime
     date_to: datetime
+
+
+def cairo_today(now: datetime | None = None) -> date:
+    return (now or datetime.now(CAIRO)).astimezone(CAIRO).date()
+
+
+def day_start(d: date) -> datetime:
+    """Midnight in Cairo at the start of day ``d``."""
+    return datetime(d.year, d.month, d.day, tzinfo=CAIRO)
+
+
+def last_days(days: int, today: date | None = None) -> Period:
+    """ "The last N days" for the dashboard and the Seller Agent alike: N Cairo calendar days,
+    today included, as [start of today-(N-1), start of tomorrow)."""
+    today = today or cairo_today()
+    return Period(day_start(today - timedelta(days=days - 1)), day_start(today + timedelta(days=1)))
 
 
 def _store_of(session: Session, user_id: int) -> int | None:

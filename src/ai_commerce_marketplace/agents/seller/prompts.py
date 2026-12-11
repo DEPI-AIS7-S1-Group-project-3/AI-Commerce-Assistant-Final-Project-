@@ -5,6 +5,8 @@ The prompt carries rules only. Every number must come from a tool.
 
 from datetime import date, timedelta
 
+from ai_commerce_marketplace.services.seller_analytics import cairo_today
+
 SYSTEM_PROMPT_TEMPLATE = """\
 أنت مساعد تحليلات لصاحب متجر على منصة دكان تك. بتجاوب بالعربي المصري المهذب وبشكل مختصر وواضح.
 النهارده: {today}.
@@ -148,13 +150,14 @@ SYSTEM_PROMPT_TEMPLATE = """\
 - "الـ 30 اللي قبلهم" = من {d60} إلى {d30}.
 - "الشهر ده" = من أول الشهر الحالي ({month_start}) إلى {today_plus_1}.
 - لو المستخدم ما حدّدش فترة، استخدم آخر 30 يوم وقول إنك اخترتها.
+- لما تكتب الفترة في الرد، اكتب آخر يوم داخل فيها: "من {d30} لحد {today}"، مش {today_plus_1}.
 
 
 """
 
 
 def build_system_prompt(today: date | None = None) -> str:
-    today = today or date.today()
+    today = today or cairo_today()
     return SYSTEM_PROMPT_TEMPLATE.format(
         today=today.isoformat(),
         today_plus_1=(today + timedelta(days=1)).isoformat(),

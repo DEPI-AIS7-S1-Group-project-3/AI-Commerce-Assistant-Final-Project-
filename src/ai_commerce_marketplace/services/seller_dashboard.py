@@ -5,7 +5,7 @@ docs/seller-metrics.md). This file only adds what the UI needs on top: a daily s
 the seller's order list, and moving an order forward one step.
 """
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import func, select
@@ -45,9 +45,9 @@ NEXT: dict[str, str] = {
 def dashboard(
     session: Session, seller_id: int, days: int = 30, now: datetime | None = None
 ) -> SellerDashboardOut:
-    now = now or datetime.now(UTC)
-    cur = sa.Period(now - timedelta(days=days), now)
-    prev = sa.Period(now - timedelta(days=2 * days), cur.date_from)
+    today = sa.cairo_today(now)
+    cur = sa.last_days(days, today)  # the same "last N days" as the Seller Agent
+    prev = sa.last_days(days, today - timedelta(days=days))
 
     summary = sa.sales_summary(session, seller_id, cur)
     cmp = sa.compare_periods(session, seller_id, prev, cur)
