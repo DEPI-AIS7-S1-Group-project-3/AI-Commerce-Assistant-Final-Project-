@@ -14,7 +14,10 @@
         "search_products"
       ]
     ],
-    "products": true
+    "products": true,
+    "reply_contains": [
+      "D140"
+    ]
   },
   {
     "id": 2,

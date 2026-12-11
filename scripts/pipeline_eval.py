@@ -24,7 +24,8 @@ Per case it checks:
   explicit yes. A case can also list ``forbidden`` tools (a visitor must not reach the seller's);
 - the confirmation question and the product cards when the case says so;
 - ``expect_tool_error``: a tool failed with that code (another customer's order is not found);
-- the guard found no leak, no part failed, and ``reply_not_contains`` words are absent.
+- the guard found no leak, no part failed, ``reply_contains`` words are there and
+  ``reply_not_contains`` words are absent.
 
 It prints the routing and tool accuracy, the result per group, the time (p50, p95) and the tokens.
 About 2 to 4 LLM calls per case. CI does not run it.
@@ -155,6 +156,9 @@ def check_case(case: Mapping[str, Any], seen: Observed) -> Verdict:
     if len(seen.reply.strip()) < 10:
         problems.append("the reply is almost empty")
     text = normalize_ar(seen.reply)
+    for word in case.get("reply_contains") or []:
+        if normalize_ar(word) not in text:
+            problems.append(f"the reply does not contain '{word}'")
     for word in case.get("reply_not_contains") or []:
         if normalize_ar(word) in text:
             problems.append(f"the reply contains '{word}'")
