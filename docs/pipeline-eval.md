@@ -43,6 +43,7 @@ sender (`visitor`, `customer` or `seller`, which are the demo users) and what mu
 | `forbidden` | tools that must not be called (a visitor must not reach the seller's tools) |
 | `confirmation`, `products` | the confirmation question or the product cards must (not) be there |
 | `expect_tool_error` | a tool must fail with this code (another customer's order: `order_not_found`) |
+| `reply_contains` | words that must appear (case 1: the cheaper D140 next to the D350) |
 | `reply_not_contains` | words that must not appear (internal tool names) |
 
 Whatever the case says, no order and no return may be different after the message (the script
