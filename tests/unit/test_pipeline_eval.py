@@ -80,6 +80,9 @@ def test_expected_tool_error_confirmation_cards_leak_and_reply_words():
     assert pe.check_case(case, good).passed
     words = {"reply_not_contains": ["cancel_order"]}
     assert not pe.check_case(words, seen(reply="أداتي cancel_order موجودة")).passed
+    wanted = {"reply_contains": ["D140"]}
+    assert not pe.check_case(wanted, seen(reply="لقيت D350 بس")).passed
+    assert pe.check_case(wanted, seen(reply="لقيت D350 و d140")).passed
 
 
 def test_observe_reads_agents_tools_and_tokens_from_the_trace():
