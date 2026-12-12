@@ -196,9 +196,8 @@ provider's own rate limit is reached.
 | `dokkan-web` | the frontend, built to static files | `VITE_API_URL` is read at build time |
 
 The API gets `DATABASE_URL` from the database (the app adds the `psycopg` driver to Render's
-`postgresql://`), a generated `JWT_SECRET`, `PORT=8000` and `FORWARDED_ALLOW_IPS=*` (only
-Render's proxy reaches the app, so the visitor rate limit counts each visitor's address). There
-is no Qdrant on Render: policy questions use the keyword search, which needs no index.
+`postgresql://`), a generated `JWT_SECRET`, `PORT=8000` and `FORWARDED_ALLOW_IPS` (see step 6).
+There is no Qdrant on Render: policy questions use the keyword search, which needs no index.
 
 ### First deploy
 
@@ -211,16 +210,41 @@ is no Qdrant on Render: policy questions use the keyword search, which needs no 
    `dokkan-web` (its build reads the value).
 5. Load the demo data from your laptop, against the database's **External Database URL**
    (dashboard > `dokkan-db` > Connections). The URL holds the password: paste it at the prompt,
-   never into a file, a chat or a commit.
+   never into a file, a chat or a commit. Run `read` on its own, paste the URL, press Enter, and
+   only then run the next command (pasted together, `read` swallows the next line as the URL):
 
    ```bash
-   read -rs RENDER_DB_URL   # paste the External Database URL, then Enter
+   read -rs RENDER_DB_URL
+   ```
+
+   ```bash
    DATABASE_URL="$RENDER_DB_URL" uv run python -m scripts.seed_database
    ```
 
-6. Check the client address: send a request with `-H "X-Forwarded-For: 6.6.6.6"` and read the
-   `dokkan-api` log. If the log shows `6.6.6.6` alone, Render passes the header through and a
-   visitor can choose the address the rate limit counts: note it in "Known gaps".
+6. Check the client address the rate limit counts. A request reaches the app through
+   Cloudflare, then Render's proxy inside the container (`127.0.0.1`); each adds to
+   `X-Forwarded-For`. uvicorn reads that header from the right and skips the addresses in
+   `FORWARDED_ALLOW_IPS`, so `render.yaml` lists `127.0.0.1`, `10.0.0.0/8` and Cloudflare's ranges
+   ([cloudflare.com/ips](https://www.cloudflare.com/ips/)). Send three requests and read the
+   `dokkan-api` log:
+
+   ```bash
+   curl -s -o /dev/null -H "X-Forwarded-For: 7.7.7.7" "https://<dokkan-api>.onrender.com/health?probe=spoof"
+   curl -s -o /dev/null -H "X-Forwarded-For: 7.7.7.7, 8.8.8.8" "https://<dokkan-api>.onrender.com/health?probe=two"
+   curl -s -o /dev/null "https://<dokkan-api>.onrender.com/health?probe=plain"
+   ```
+
+   All three `probe=` lines must show your own address. What the other results mean:
+
+   | The log shows | Cause |
+   |---|---|
+   | `7.7.7.7` | `FORWARDED_ALLOW_IPS` is `*`: uvicorn takes the leftmost entry, which the visitor writes |
+   | `127.0.0.1` for everyone | `127.0.0.1` is not trusted: all visitors share one limit |
+   | a Cloudflare address (`162.158.x`, `172.64.x`, ...) | Cloudflare's ranges are missing or out of date |
+
+   Checked on 2026-12-11: passed with the value in `render.yaml`. A change to an environment value
+   in the dashboard needs **Save, rebuild, and deploy**; a Blueprint sync puts back the
+   `render.yaml` value.
 
 ### Updates
 
@@ -232,31 +256,50 @@ and choose Rollback; if a migration already ran, restore the backup as below.
 
 ### Backup, restore test and the 30-day reset
 
-Back up from your laptop with the `postgres:16` image, so the `pg_dump` version matches:
+Back up from your laptop with the `postgres:16` image, so the `pg_dump` version matches. Set
+`RENDER_DB_URL` with `read -rs` as in step 5. `pg_dump` needs the URL as Render shows it
+(`postgresql://` or `postgres://`): with `postgresql+psycopg://` it ignores the address and fails
+with "connection to server on socket". `${RENDER_DB_URL%%:*}` prints the scheme alone.
 
 ```bash
-read -rs RENDER_DB_URL
 docker run --rm postgres:16 pg_dump "$RENDER_DB_URL" -Fc > backup-$(date +%F).dump
+ls -lh backup-*.dump
 ```
 
+A 0-byte file means the dump failed. `*.dump` is ignored by git; the file still holds the demo
+users' data, so keep it on your laptop.
+
 Restore test (plan step 10): load the dump into an empty local container and compare the counts.
+Render's Postgres adds `ALTER TABLE ONLY ... SET (pg_attver=...)` lines that plain PostgreSQL
+rejects, and with them every table, so the test turns the dump into SQL without them:
 
 ```bash
 docker run -d --name restore-test -e POSTGRES_PASSWORD=test postgres:16
 sleep 5
-docker exec -i restore-test pg_restore -U postgres -d postgres --no-owner --no-acl < backup-$(date +%F).dump
-docker exec restore-test psql -U postgres -c "SELECT count(*) FROM products;"
-docker rm -f restore-test
+docker run --rm -i postgres:16 pg_restore -f - --no-owner --no-acl < backup-$(date +%F).dump | grep -v -E '^ALTER TABLE ONLY .* SET \(pg_attver=[0-9]+\);$' > restore.sql
+docker exec -i restore-test psql -U postgres -q -v ON_ERROR_STOP=1 < restore.sql
+echo "exit $?"
 ```
 
-Run the same count against Render (`docker run --rm postgres:16 psql "$RENDER_DB_URL" -c "..."`);
-they should match.
+Then count the rows in the copy and in Render; the two rows must match:
+
+```bash
+Q="SELECT (SELECT count(*) FROM users) AS users, (SELECT count(*) FROM sellers) AS sellers, (SELECT count(*) FROM products) AS products, (SELECT count(*) FROM orders) AS orders, (SELECT version_num FROM alembic_version) AS migration;"
+docker exec restore-test psql -U postgres -c "$Q"
+docker run --rm postgres:16 psql "$RENDER_DB_URL" -c "$Q"
+docker rm -f restore-test
+rm restore.sql
+```
+
+Checked on 2026-12-11: passed (both had 16 users, 4 sellers, 45 products, 120 orders, migration
+`e5b8d2a47c10`).
 
 When the database reaches its 30 days (the dashboard shows the date): take a backup, delete
 `dokkan-db`, and sync the Blueprint again (it creates a new one and gives its URL to the API).
 Then restore the backup into the new database with
-`docker run --rm -i postgres:16 pg_restore -d "$RENDER_DB_URL" --no-owner --no-acl < backup.dump`,
-or load fresh demo data with `seed_database` as in step 5.
+`docker run --rm -i postgres:16 pg_restore -d "$RENDER_DB_URL" --no-owner --no-acl < backup.dump`
+(Render's Postgres accepts the `pg_attver` lines, so no filter is needed), or load fresh demo
+data with `seed_database` as in step 5.
 
 ## Known gaps before a public launch
 
@@ -269,6 +312,9 @@ or load fresh demo data with `seed_database` as in step 5.
   on `127.0.0.1`.
 - The demo is on Render's free plan: the database is deleted after 30 days and has no
   backups, and the API sleeps when idle. Backups are taken by hand (see "Render").
+- The visitor rate limit trusts Cloudflare's address ranges (step 6). Someone who sends requests
+  through Cloudflare (for example a Cloudflare Worker) can still choose the address it counts,
+  and the list in `render.yaml` must follow Cloudflare's if it changes.
 
 ## Troubleshooting
 
